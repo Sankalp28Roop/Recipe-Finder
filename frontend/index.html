@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description"
+    content="RuSank Labs — Intelligent Recipe Discovery &amp; Pantry Management. Find recipes with ingredients you already have, powered by local AI." />
+  <meta name="theme-color" content="#FF6B00" />
+  <title>RuSank Labs — Intelligent Recipe Discovery</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            accent: {
+              DEFAULT: '#FF6B00',
+              dark:    '#CC5500',
+              light:   '#FFF3EB',
+              muted:   '#FFA05A',
+            }
+          },
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          borderRadius: { '2xl': '16px', '3xl': '24px' },
+        }
+      }
+    };
+  </script>
+
+  <!-- Pre-flight theme script to prevent flash -->
+  <script>
+    if (localStorage.getItem('rusank_theme') === 'dark' || (!localStorage.getItem('rusank_theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  </script>
+
+  <!-- Design system -->
+  <link rel="stylesheet" href="css/styles.css?v=2" />
+
+  <!-- SPA engine (defines Alpine stores — must precede Alpine) -->
+  <script src="js/app.js?v=2"></script>
+
+  <!-- Alpine.js v3 -->
+  <script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+
+<body class="font-sans bg-white dark:bg-[#000000] text-[#111111] dark:text-[#F8FAFC] transition-colors duration-300" x-data>
+
+<!-- ╔══════════════════════════════════════════════════════════════════╗
+     ║  ① STICKY HEADER / NAVBAR                                       ║
+     ╚══════════════════════════════════════════════════════════════════╝ -->
+<header class="sticky top-0 z-30 bg-white/95 dark:bg-[#000000]/95 backdrop-blur-md border-b border-neutral-100 dark:border-[#222222] no-print transition-colors duration-300"
+        >
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-3 sm:gap-6">
+
+    <!-- Mobile hamburger (< md) -->
+    <button class="btn-icon md:hidden flex-shrink-0"
+            @click="$store.ui.openMobileMenu()"
+            aria-label="Open categories menu">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+      </svg>
+    </button>
+
+    <!-- Logo -->
+    <button @click="$store.router.go('/')"
+            class="flex items-center gap-2 flex-shrink-0">
+      <span class="text-2xl" aria-hidden="true">🍳</span>
+      <span class="logo-text text-lg sm:text-xl font-extrabold tracking-tight">RuSank Labs</span>
+    </button>
+
+    <!-- Category links (desktop ≥ md) -->
+    <nav class="hidden md:flex items-center gap-1 ml-2" role="navigation" aria-label="Recipe categories">
+      <template x-for="cat in ['Breakfast','Lunch','Dinner','Snacks','Dessert']" :key="cat">
+        <button class="px-4 py-1.5 rounded-full text-sm font-bold transition-all duration-300 ease-out transform flex items-center justify-center"
+                :class="{
+                  'bg-[#FF6B00] text-[#FFFFFF] shadow-[0_0_15px_rgba(255,107,0,0.6)] scale-105': $store.search.activeCategory === cat,
+                  'text-[#666666] dark:text-[#94A3B8] hover:text-[#111111] dark:hover:text-[#F8FAFC] hover:bg-gray-100 dark:hover:bg-[#111111]': $store.search.activeCategory !== cat
+                }"
+                @click="$store.search.fetchByCategory(cat)"
+                x-text="cat"></button>
+      </template>
+    </nav>
+
+    <!-- Spacer -->
+    <div class="flex-1"></div>
+
+    <!-- Search icon (mobile) -->
+    <button class="btn-icon md:hidden"
+            @click="$store.router.go('/search')"
+            aria-label="Search recipes">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+    </button>
+
+    <!-- Shopping list toggle + badge -->
+    <button class="btn-icon relative lg:invisible"
+            @click="$store.ui.openDrawer()"
+            aria-label="Shopping list">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"/>
+      </svg>
+      <span x-show="$store.shopping.uncheckedCount > 0"
+            x-text="$store.shopping.uncheckedCount"
+            class="absolute -top-1 -right-1 bg-accent text-white text-[10px] font-bold
+                   w-4 h-4 rounded-full flex items-center justify-center">
+      </span>
+    </button>
+
+    <!-- Theme Toggle -->
+    <button class="btn-icon"
+            @click="$store.theme.toggle()"
+            aria-label="Toggle dark mode">
+      <!-- Moon icon for light mode -->
+      <svg x-show="!$store.theme.isDark" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+      </svg>
+      <!-- Sun icon for dark mode -->
+      <svg x-show="$store.theme.isDark" x-cloak class="w-5 h-5 text-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="5"></circle>
+        <line x1="12" y1="1" x2="12" y2="3"></line>
+        <line x1="12" y1="21" x2="12" y2="23"></line>
+        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+        <line x1="1" y1="12" x2="3" y2="12"></line>
+        <line x1="21" y1="12" x2="23" y2="12"></line>
+        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+      </svg>
+    </button>
+
+    <!-- Auth button -->
+    <div class="flex items-center gap-2">
+      <template x-if="!$store.auth.isLoggedIn">
+        <div class="flex gap-2">
+          <button class="btn-ghost text-sm py-2 px-4"
+                  @click="$store.ui.openAuth('login')"
+                  id="btn-login">Sign In</button>
+          <button class="btn-primary text-sm py-2 px-4 hidden sm:inline-flex"
+                  @click="$store.ui.openAuth('signup')"
+                  id="btn-signup">Get Started</button>
+        </div>
+      </template>
+      <template x-if="$store.auth.isLoggedIn">
+        <div class="flex items-center gap-3" x-data="{ open: false }">
+          <button class="flex items-center gap-2 rounded-full pl-1 pr-3 py-1
+                         bg-accent-light hover:bg-accent-tint2 transition-colors text-sm font-medium text-accent-dark"
+                  @click="open = !open">
+            <span class="w-7 h-7 rounded-full bg-accent text-white flex items-center justify-center text-xs font-bold"
+                  x-text="$store.auth.displayName.charAt(0).toUpperCase()"></span>
+            <span class="hidden sm:block max-w-[100px] truncate" x-text="$store.auth.displayName"></span>
+          </button>
+          <div x-show="open" @click.away="open = false"
+               class="absolute top-14 right-4 bg-white dark:bg-[#000000] rounded-2xl shadow-xl border border-neutral-100 dark:border-[#222222]
+                      py-2 w-48 z-50 transition-colors duration-300">
+            <button class="w-full text-left px-4 py-3 text-sm text-[#666] dark:text-[#94A3B8] hover:text-accent hover:bg-accent-light transition-colors"
+                    @click="$store.router.go('/profile'); open=false">
+              👤 My Profile
+            </button>
+            <div class="h-px bg-neutral-100 my-1"></div>
+            <button class="w-full text-left px-4 py-3 text-sm text-red-500 hover:bg-red-50 transition-colors"
+                    @click="$store.auth.logout(); open=false">
+              🚪 Sign Out
+            </button>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+</header>
+
+<!-- ╔══════════════════════════════════════════════════════════════════╗
+     ║  ① · A  MOBILE CATEGORY SIDEBAR DRAWER                         ║
+     ╚══════════════════════════════════════════════════════════════════╝ -->
+<div x-show="$store.ui.mobileMenuOpen" x-cloak
+     class="fixed inset-0 z-[65] flex md:hidden"
+     x-transition:enter="transition-opacity duration-200"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100"
+     x-transition:leave="transition-opacity duration-150"
+     x-transition:leave-start="opacity-100"
+     x-transition:leave-end="opacity-0">
+  <!-- Backdrop -->
+  <div class="absolute inset-0 bg-white/40 dark:bg-[#000000]/80 backdrop-blur-sm transition-colors duration-300"
+       @click="$store.ui.closeMobileMenu()"></div>
+  <!-- Sidebar Panel -->
+  <div class="cat-sidebar hw"
+       x-show="$store.ui.mobileMenuOpen"
+       x-transition:enter="transition duration-300 ease-out"
+       x-transition:enter-start="-translate-x-full opacity-50"
+       x-transition:enter-end="translate-x-0 opacity-100"
+       x-transition:leave="transition duration-200 ease-in"
+       x-transition:leave-start="translate-x-0 opacity-100"
+       x-transition:leave-end="-translate-x-full opacity-0"
+       @click.stop>
+    <!-- Sidebar Header -->
+    <div class="flex items-center justify-between px-5 py-5 border-b border-neutral-100 dark:border-[#222222] flex-shrink-0 transition-colors duration-300">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">🍳</span>
+        <span class="logo-text text-lg font-extrabold">RuSank Labs</span>
+      </div>
+      <button class="btn-icon" @click="$store.ui.closeMobileMenu()" aria-label="Close menu">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <!-- Navigation Items -->
+    <div class="flex-1 py-3 overflow-y-auto">
+      <!-- Home -->
+      <button class="cat-sidebar-item w-full"
+              :class="$store.router.view === 'home' ? 'active' : ''"
+              @click="$store.router.go('/'); $store.ui.closeMobileMenu()">
+        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+        Home
+      </button>
+      <!-- Search -->
+      <button class="cat-sidebar-item w-full"
+              :class="$store.router.view === 'search' && !$store.search.activeCategory ? 'active' : ''"
+              @click="$store.router.go('/search'); $store.ui.closeMobileMenu()">
+        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+        Search Recipes
+      </button>
+      <!-- Divider -->
+      <div class="mx-5 my-2 border-t border-neutral-100 dark:border-[#222222] transition-colors duration-300"></div>
+      <p class="px-6 py-2 text-[11px] font-bold uppercase tracking-widest text-[#9CA3AF]">Meal Categories</p>
+      <!-- Categories -->
+      <template x-for="cat in [
+        {name:'Breakfast', emoji:'🌅'},
+        {name:'Lunch',     emoji:'☀️'},
+        {name:'Dinner',    emoji:'🌙'},
+        {name:'Snacks',    emoji:'🍿'},
+        {name:'Dessert',   emoji:'🍰'}
+      ]" :key="cat.name">
+        <button class="cat-sidebar-item w-full transition-all duration-300 ease-out transform"
+                :class="{
+                  'bg-[#FF6B00] text-[#FFFFFF] shadow-[0_0_15px_rgba(255,107,0,0.6)] scale-[1.02] border-transparent': $store.search.activeCategory === cat.name,
+                  'text-[#666666] dark:text-[#94A3B8] hover:text-[#111111] dark:hover:text-[#F8FAFC]': $store.search.activeCategory !== cat.name
+                }"
+                @click="$store.search.fetchByCategory(cat.name); $store.ui.closeMobileMenu()">
+          <span x-text="cat.emoji" class="text-xl flex-shrink-0" :class="{'opacity-100': $store.search.activeCategory === cat.name}"></span>
+          <span x-text="cat.name"></span>
+        </button>
+      </template>
+      <!-- Divider -->
+      <div class="mx-5 my-2 border-t border-neutral-100 dark:border-[#222222] transition-colors duration-300"></div>
+      <!-- Shopping list shortcut -->
+      <button class="cat-sidebar-item w-full"
+              @click="$store.ui.openDrawer(); $store.ui.closeMobileMenu()">
+        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"/>
+        </svg>
+        Shopping List
+        <span x-show="$store.shopping.uncheckedCount > 0"
+              class="ml-auto bg-accent text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+              x-text="$store.shopping.uncheckedCount"></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ╔══════════════════════════════════════════════════════════════════╗
+     ║  ② HOME VIEW                                                    ║
+     ╚══════════════════════════════════════════════════════════════════╝ -->
+<section x-show="$store.router.view === 'home'" x-cloak>
+
+  <!-- Hero -->
+  <div class="hero-bg dark:bg-[#000000] min-h-[480px] sm:min-h-[520px] flex flex-col items-center justify-center px-4 py-16 sm:py-20 text-center transition-colors duration-300">
+
+    <!-- Decorative emoji row -->
+    <div class="hero-reveal flex gap-3 sm:gap-4 text-3xl sm:text-4xl mb-6 sm:mb-8 select-none" data-d="1">
+      <span>🥦</span><span>🧅</span><span>🍋</span><span>🧄</span>
+      <span>🫙</span><span>🥕</span><span>🌿</span>
+    </div>
+
+    <h1 class="hero-reveal text-3xl sm:text-5xl lg:text-6xl font-extrabold text-[#111] dark:text-[#F8FAFC] leading-[1.08] max-w-3xl dark:text-[#F8FAFC]"
+        data-d="2">
+      Discover Recipes With<br/>
+      <span class="logo-text">What You Have</span>
+    </h1>
+
+    <p class="hero-reveal mt-4 sm:mt-5 text-base sm:text-lg text-[#666] dark:text-[#94A3B8] max-w-xl px-2 dark:text-[#94A3B8]" data-d="3">
+      Type in the ingredients sitting in your pantry and our AI culinary engine
+      instantly finds recipes ranked by how much you can already cook.
+    </p>
+
+    <!-- Hero search box -->
+    <div class="hero-reveal mt-6 sm:mt-8 w-full max-w-2xl px-2 sm:px-0" data-d="4"
+         x-data="{ inp: '' }">
+
+      <!-- Chip display area — carousel on mobile, wrap on desktop -->
+      <div class="bg-white dark:bg-[#1E293B] rounded-2xl border border-neutral-200 dark:border-[#222222] shadow-md p-3 min-h-[56px]
+                  focus-within:border-accent focus-within:shadow-[0_0_0_3px_rgba(255,107,0,0.14)]
+                  transition-all duration-200">
+        <!-- Chip carousel (scrolls horizontally on mobile) -->
+        <div class="chip-carousel mb-2" x-show="$store.search.chips.length > 0">
+          <template x-for="chip in $store.search.chips" :key="chip">
+            <span class="chip chip-pop flex-shrink-0">
+              <span x-text="chip"></span>
+              <button class="chip-x" @click="$store.search.removeChip(chip)" aria-label="Remove ingredient">✕</button>
+            </span>
+          </template>
+        </div>
+        <input id="hero-search-input"
+               class="w-full bg-transparent border-none outline-none focus:ring-0 text-sm sm:text-base text-[#111] dark:text-[#F8FAFC] dark:placeholder-[#94A3B8] transition-colors duration-300"
+               placeholder="Type an ingredient and press Enter…"
+               x-model="inp"
+               @keydown.enter.prevent="if(inp.trim()){ $store.search.addChip(inp); inp=''; }"
+               @keydown.comma.prevent="if(inp.trim()){ $store.search.addChip(inp); inp=''; }"
+               autocomplete="off" />
+      </div>
+
+      <!-- Actions -->
+      <div class="mt-3 flex justify-center gap-3 flex-wrap">
+        <button id="btn-find-recipes"
+                class="btn-primary gap-2"
+                :disabled="!$store.search.chips.length || $store.search.loading"
+                @click="$store.search.execute()">
+          <template x-if="$store.search.loading">
+            <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+            </svg>
+          </template>
+          <template x-if="!$store.search.loading">
+            <span>🔍</span>
+          </template>
+          <span x-text="$store.search.loading ? 'Searching…' : 'Find Recipes'"></span>
+        </button>
+        <button class="btn-ghost text-sm"
+                @click="$store.search.clearAll()"
+                x-show="$store.search.chips.length > 0">
+          Clear All
+        </button>
+      </div>
+
+      <!-- Hint -->
+      <p class="mt-3 text-xs text-[#9CA3AF]">
+        Press <kbd class="bg-neutral-100 px-1.5 py-0.5 rounded text-[#666] dark:text-[#94A3B8] font-mono">Enter</kbd>
+        or <kbd class="bg-neutral-100 px-1.5 py-0.5 rounded text-[#666] dark:text-[#94A3B8] font-mono">,</kbd>
+        after each ingredient · Try "eggs, milk, flour, butter"
+      </p>
+    </div>
+  </div>
+
+  <div class="divider-fade mx-auto max-w-7xl"></div>
+
+  <!-- Browse All Recipes -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14"
+       x-data="{
+         featured: [], loading: true,
+         async init() {
+           try {
+             const d = await API.get('/api/recipes/?page_size=8');
+             this.featured = d.results || [];
+           } catch(e) { console.warn('Could not load featured recipes:', e.message); }
+           this.loading = false;
+         }
+       }">
+    <div class="flex items-baseline justify-between mb-6 sm:mb-8">
+      <h2 class="text-xl sm:text-2xl font-bold text-[#111] dark:text-[#F8FAFC]">Browse All Recipes</h2>
+      <button class="text-accent text-sm font-medium hover:underline"
+              @click="$store.router.go('/search')">View all →</button>
+    </div>
+
+    <!-- Skeleton loader -->
+    <div x-show="loading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+      <template x-for="n in 8" :key="n">
+        <div class="rounded-2xl overflow-hidden border border-neutral-100 dark:border-[#222222] bg-white dark:bg-[#000000] shadow-sm transition-colors duration-300">
+          <div class="skeleton h-44 sm:h-40 w-full"></div>
+          <div class="p-4 space-y-2">
+            <div class="skeleton h-4 w-4/5"></div>
+            <div class="skeleton h-3 w-2/3"></div>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- Recipe grid -->
+    <div x-show="!loading && featured.length > 0"
+         class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+      <template x-for="r in featured" :key="r.id">
+        <div class="bg-white dark:bg-[#000000] rounded-2xl border border-neutral-100 dark:border-[#222222] overflow-hidden cursor-pointer
+                    card-lift card-enter shadow-sm transition-colors duration-300"
+             @click="$store.recipe.open(r.id)">
+          <!-- Image / placeholder -->
+          <div class="h-48 sm:h-44 relative overflow-hidden">
+            <template x-if="r.image_url">
+              <img :src="r.image_url" :alt="r.title"
+                   class="w-full h-full object-cover transition-transform duration-500 hover:scale-105" />
+            </template>
+            <template x-if="!r.image_url">
+              <div class="w-full h-full flex items-center justify-center text-5xl"
+                   :class="imgPhClass(r.id)">
+                <span x-text="recipeEmoji(r)"></span>
+              </div>
+            </template>
+            <!-- Difficulty badge -->
+            <span class="absolute top-2 left-2 text-[11px] font-semibold px-2 py-1 rounded-full"
+                  :class="diffClass(r.difficulty)"
+                  x-text="capFirst(r.difficulty)"></span>
+          </div>
+          <!-- Card body -->
+          <div class="p-4">
+            <h3 class="font-semibold text-[#111] dark:text-[#F8FAFC] text-sm leading-snug line-clamp-2"
+                x-text="r.title"></h3>
+            <div class="flex items-center gap-3 mt-2 text-xs text-[#666] dark:text-[#94A3B8]">
+              <span>⏱ <span x-text="fmtTime(r.cooking_time)"></span></span>
+              <span>👥 <span x-text="r.servings"></span></span>
+              <span>🥗 <span x-text="r.ingredient_count"></span> ing.</span>
+            </div>
+            <!-- Category badges (max 2) -->
+            <div class="flex flex-wrap gap-1 mt-2">
+              <template x-for="badge in (r.category_badges || []).slice(0,2)" :key="badge">
+                <span class="text-[10px] bg-accent-light text-accent-dark font-medium px-2 py-0.5 rounded-full"
+                      x-text="badge"></span>
+              </template>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- Empty state -->
+    <div x-show="!loading && featured.length === 0"
+         class="flex flex-col items-center justify-center py-20 text-[#9CA3AF]">
+      <span class="text-5xl mb-4">🍳</span>
+      <p class="font-medium">No recipes yet — add your first recipe!</p>
+      <button class="btn-primary mt-4 text-sm"
+              @click="Alpine.store('auth').isLoggedIn
+                        ? alert('Recipe creation form coming in next phase!')
+                        : Alpine.store('ui').openAuth('signup')">
+        + Add Recipe
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- ╔══════════════════════════════════════════════════════════════════╗
+     ║  ③ SEARCH RESULTS VIEW                                          ║
+     ╚══════════════════════════════════════════════════════════════════╝ -->
+<section x-show="$store.router.view === 'search'" x-cloak
+         class="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-8">
+
+  <!-- Mobile: Filter button + Category pill -->
+  <div class="flex md:hidden items-center gap-2 mb-4">
+    <button class="btn-ghost text-sm flex items-center gap-2 flex-shrink-0"
+            @click="$store.ui.openFilterSheet()">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M3 6h18M7 12h10M11 18h2"/>
+      </svg>
+      Filters
+      <span x-show="$store.search.chips.length > 0"
+            class="bg-accent text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+            x-text="$store.search.chips.length"></span>
+    </button>
+    <!-- Active category pill -->
+    <div class="flex-1 overflow-x-auto chip-carousel gap-2" x-show="$store.search.activeCategory">
+      <span class="chip flex-shrink-0">
+        <span x-text="$store.search.activeCategory"></span>
+        <button class="chip-x" @click="$store.search.clearAll()">✕</button>
+      </span>
+    </div>
+    <!-- Active chip display (scrollable) -->
+    <div class="flex-1 overflow-x-auto chip-carousel gap-2" x-show="!$store.search.activeCategory && $store.search.chips.length > 0">
+      <template x-for="chip in $store.search.chips" :key="chip">
+        <span class="chip chip-pop flex-shrink-0 text-xs">
+          <span x-text="chip"></span>
+          <button class="chip-x" @click="$store.search.removeChip(chip)">✕</button>
+        </span>
+      </template>
+    </div>
+  </div>
+
+  <div class="flex flex-col lg:flex-row gap-6 lg:gap-8">
+
+    <!-- ── LEFT: Filters panel (desktop only) ────────────────────── -->
+    <aside class="hidden md:block w-full lg:w-64 flex-shrink-0">
+      <div class="bg-white dark:bg-[#000000] rounded-2xl border border-neutral-100 dark:border-[#222222] p-5 shadow-sm sticky top-20 transition-colors duration-300">
+        <h2 class="font-bold text-[#111] dark:text-[#F8FAFC] mb-4 flex items-center gap-2 dark:text-[#F8FAFC]">
+          <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path d="M3 6h18M7 12h10M11 18h2"/>
+          </svg>
+          Refine Results
+        </h2>
+
+        <!-- Ingredient chips builder (compact) -->
+        <div class="mb-5" x-data="{ inp: '' }">
+          <label class="text-xs font-semibold text-[#666] dark:text-[#94A3B8] uppercase tracking-wide mb-2 block">
+            Ingredients
+          </label>
+          <div class="flex flex-wrap gap-1.5 p-2.5 bg-neutral-50 dark:bg-[#111111] rounded-xl border border-neutral-200 dark:border-[#222222]
+                      min-h-[44px] focus-within:border-accent transition-colors">
+            <template x-for="chip in $store.search.chips" :key="chip">
+              <span class="chip chip-pop text-xs py-1">
+                <span x-text="chip"></span>
+                <button class="chip-x" @click="$store.search.removeChip(chip)">✕</button>
+              </span>
+            </template>
+            <input class="flex-1 min-w-[80px] bg-transparent outline-none text-xs text-[#111] dark:text-[#F8FAFC] dark:placeholder-[#64748B]"
+                   placeholder="Add more…"
+                   x-model="inp"
+                   @keydown.enter.prevent="if(inp.trim()){ $store.search.addChip(inp); inp=''; $store.search.execute(); }"
+                   @keydown.comma.prevent="if(inp.trim()){ $store.search.addChip(inp); inp=''; $store.search.execute(); }"
+                   autocomplete="off" />
+          </div>
+          <button class="btn-primary w-full mt-2 text-sm justify-center"
+                  :disabled="!$store.search.chips.length || $store.search.loading"
+                  @click="$store.search.execute()"
+                  id="btn-search-sidebar">
+            <span x-text="$store.search.loading ? 'Searching…' : '🔍 Search'"></span>
+          </button>
+        </div>
+
+        <!-- Minimum match % slider -->
+        <div class="mb-5">
+          <div class="flex justify-between mb-1">
+            <label class="text-xs font-semibold text-[#666] dark:text-[#94A3B8] uppercase tracking-wide">Min Match</label>
+            <span class="text-xs font-bold text-accent"
+                  x-text="$store.search.filters.minMatchPct + '%'"></span>
+          </div>
+          <input type="range" min="0" max="100" step="10"
+                 class="w-full accent-[#FF6B00] cursor-pointer"
+                 x-model.number="$store.search.filters.minMatchPct"
+                 @change="$store.search.execute()" />
+          <div class="flex justify-between text-[10px] text-[#9CA3AF] mt-0.5">
+            <span>Any</span><span>100%</span>
+          </div>
+        </div>
+
+        <!-- Dietary toggles -->
+        <div class="mb-5">
+          <label class="text-xs font-semibold text-[#666] dark:text-[#94A3B8] uppercase tracking-wide mb-2 block">Dietary</label>
+          <div class="flex flex-wrap gap-1.5">
+            <template x-for="badge in ['Vegan','Vegetarian','Gluten-Free','Dairy-Free','Keto']" :key="badge">
+              <button class="filter-chip text-xs"
+                      :class="$store.search.hasDietary(badge) ? 'active' : ''"
+                      @click="$store.search.toggleDietary(badge); $store.search.results.length && $store.search.execute()"
+                      x-text="badge"></button>
+            </template>
+          </div>
+        </div>
+
+        <!-- Cook time -->
+        <div class="mb-5">
+          <label class="text-xs font-semibold text-[#666] dark:text-[#94A3B8] uppercase tracking-wide mb-2 block">Cook Time</label>
+          <div class="flex flex-wrap gap-1.5">
+            <template x-for="[label,val] in [['Any',null],['≤15m',15],['≤30m',30],['≤60m',60]]" :key="label">
+              <button class="filter-chip text-xs"
+                      :class="$store.search.filters.maxTime === val ? 'active' : ''"
+                      @click="$store.search.filters.maxTime = val; $store.search.results.length && $store.search.execute()"
+                      x-text="label"></button>
+            </template>
+          </div>
+        </div>
+
+        <!-- Difficulty -->
+        <div>
+          <label class="text-xs font-semibold text-[#666] dark:text-[#94A3B8] uppercase tracking-wide mb-2 block">Difficulty</label>
+          <div class="flex flex-wrap gap-1.5">
+            <template x-for="[lbl,val] in [['All',null],['Easy','easy'],['Medium','medium'],['Hard','hard']]" :key="lbl">
+              <button class="filter-chip text-xs"
+                      :class="$store.search.filters.difficulty === val ? 'active' : ''"
+                      @click="$store.search.filters.difficulty = val; $store.search.results.length && $store.search.execute()"
+                      x-text="lbl"></button>
+            </template>
+          </div>
+        </div>
+
+        <!-- Shopping list CTA -->
+        <div class="mt-5 pt-4 border-t border-neutral-100 dark:border-[#222222] transition-colors duration-300">
+          <button class="btn-ghost w-full text-sm justify-center gap-2"
+                  @click="$store.ui.openDrawer()">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"/>
+            </svg>
+            Shopping List
+            <span x-show="$store.shopping.uncheckedCount > 0"
+                  class="bg-accent text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                  x-text="$store.shopping.uncheckedCount"></span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ── RIGHT: Results grid + Desktop Shopping Sidebar ──────────── -->
+    <div class="flex-1 min-w-0 flex flex-col lg:flex-row gap-6">
+
+      <!-- Results main -->
+      <main class="flex-1 min-w-0">
+        <!-- Results header -->
+        <div class="flex items-center justify-between mb-4 sm:mb-5 flex-wrap gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-[#111] dark:text-[#F8FAFC]">
+              <template x-if="$store.search.loading">
+                <span>Searching…</span>
+              </template>
+              <template x-if="!$store.search.loading && $store.search.performed">
+                <span>
+                  <span x-text="$store.search.results.length"></span> Recipes Found
+                  <span x-show="$store.search.activeCategory"
+                        class="text-base font-normal text-[#666] dark:text-[#94A3B8]">
+                    in <span class="font-semibold text-accent" x-text="$store.search.activeCategory"></span>
+                  </span>
+                </span>
+              </template>
+              <template x-if="!$store.search.loading && !$store.search.performed">
+                <span>Enter ingredients to search</span>
+              </template>
+            </h2>
+            <p class="text-sm text-[#666] dark:text-[#94A3B8] mt-0.5 dark:text-[#94A3B8]"
+               x-show="$store.search.performed && !$store.search.loading">
+              Scanned <span class="font-medium text-[#111] dark:text-[#F8FAFC]" x-text="$store.search.scanned"></span> recipes ·
+              <span class="text-green-600 font-medium"
+                    x-text="$store.search.exactCount + ' exact match' + ($store.search.exactCount !== 1 ? 'es' : '')"></span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Loading skeleton -->
+        <div x-show="$store.search.loading"
+             class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+          <template x-for="n in 6" :key="n">
+            <div class="rounded-2xl overflow-hidden border border-neutral-100 dark:border-[#222222] bg-white dark:bg-[#000000] shadow-sm transition-colors duration-300">
+              <div class="skeleton h-48 sm:h-44"></div>
+              <div class="p-4 space-y-3">
+                <div class="skeleton h-4 w-4/5"></div>
+                <div class="skeleton h-3 w-3/5"></div>
+                <div class="flex gap-2">
+                  <div class="skeleton h-5 w-16 rounded-full"></div>
+                  <div class="skeleton h-5 w-20 rounded-full"></div>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <!-- Recipe cards grid: 1-col mobile → 2-col tablet → 3-col lg → 4-col xl -->
+        <div x-show="!$store.search.loading && $store.search.results.length > 0"
+             class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+          <template x-for="(r, idx) in $store.search.results" :key="r.recipe_id">
+            <div class="bg-white dark:bg-[#000000] rounded-2xl border border-neutral-100 dark:border-[#222222] overflow-hidden cursor-pointer
+                        card-lift card-enter shadow-sm transition-colors duration-300"
+                 :style="`animation-delay: ${idx * 60}ms`"
+                 @click="$store.recipe.open(r.recipe_id)"
+                 :id="`card-${r.recipe_id}`">
+
+              <!-- Card image -->
+              <div class="h-48 sm:h-44 relative overflow-hidden">
+                <template x-if="r.image_url">
+                  <img :src="r.image_url" :alt="r.title"
+                       class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                </template>
+                <template x-if="!r.image_url">
+                  <div class="w-full h-full flex items-center justify-center text-5xl"
+                       :class="imgPhClass(r.recipe_id)">
+                    <span x-text="recipeEmoji(r)"></span>
+                  </div>
+                </template>
+
+                <!-- Match badge -->
+                <span class="match-badge absolute top-3 right-3"
+                      :class="matchClass(r.match_percentage)">
+                  <template x-if="r.can_cook_now">✓ </template>
+                  <span x-text="r.match_percentage + '%'"></span>
+                </span>
+
+                <!-- Can cook now ribbon -->
+                <div x-show="r.can_cook_now"
+                     class="absolute top-3 left-3 bg-green-500 text-white text-[11px] font-bold
+                            px-2.5 py-1 rounded-full shadow-sm">
+                  Cook Now! 🎉
+                </div>
+              </div>
+
+              <!-- Card body -->
+              <div class="p-4">
+                <h3 class="font-semibold text-[#111] dark:text-[#F8FAFC] leading-snug line-clamp-2 mb-2"
+                    x-text="r.title"></h3>
+
+                <!-- Meta row -->
+                <div class="flex items-center gap-3 text-xs text-[#666] dark:text-[#94A3B8] mb-3">
+                  <span>⏱ <span x-text="fmtTime(r.cooking_time)"></span></span>
+                  <span>👥 <span x-text="r.servings"></span></span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                        :class="diffClass(r.difficulty)"
+                        x-text="capFirst(r.difficulty)"></span>
+                </div>
+
+                <!-- Category badges -->
+                <div class="flex flex-wrap gap-1 mb-3">
+                  <template x-for="badge in (r.category_badges || []).slice(0,3)" :key="badge">
+                    <span class="text-[11px] bg-accent-light text-accent-dark font-medium px-2 py-0.5 rounded-full"
+                          x-text="badge"></span>
+                  </template>
+                </div>
+
+                <!-- Match breakdown bar (hide for category browsing) -->
+                <div x-show="!r.can_cook_now || r.missing_count > 0">
+                  <div class="flex justify-between text-[11px] text-[#666] dark:text-[#94A3B8] mb-1">
+                    <span class="text-green-600 font-medium">
+                      ✓ <span x-text="r.matched_count"></span> have
+                    </span>
+                    <span x-show="r.missing_count > 0" class="text-[#999]">
+                      <span x-text="r.missing_count"></span> missing
+                    </span>
+                  </div>
+                  <div class="h-1.5 bg-neutral-100 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-700"
+                         :class="r.can_cook_now ? 'bg-green-500' : 'bg-accent'"
+                         :style="`width: ${r.match_percentage}%`"></div>
+                  </div>
+                  <!-- Missing items (collapsed, max 3) -->
+                  <div x-show="r.missing_count > 0" class="mt-2">
+                    <p class="text-[11px] text-[#999]">
+                      Missing:
+                      <span class="text-[#666] dark:text-[#94A3B8]"
+                            x-text="r.missing_ingredients.slice(0,3).join(', ') + (r.missing_count > 3 ? ` +${r.missing_count - 3} more` : '')"></span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <!-- Empty / no results state -->
+        <div x-show="!$store.search.loading && $store.search.performed && $store.search.results.length === 0"
+             class="flex flex-col items-center justify-center py-20 sm:py-24 text-[#9CA3AF]">
+          <span class="text-6xl mb-4">🔍</span>
+          <h3 class="text-lg font-semibold text-[#111] dark:text-[#F8FAFC] mb-1">No matching recipes</h3>
+          <p class="text-sm text-center max-w-xs">
+            Try adding more ingredients or lowering the minimum match filter.
+          </p>
+          <button class="btn-ghost mt-4 text-sm" @click="$store.search.filters.minMatchPct = 0; $store.search.execute()">
+            Remove match filter
+          </button>
+        </div>
+
+        <!-- Prompt state (search not yet performed) -->
+        <div x-show="!$store.search.loading && !$store.search.performed"
+             class="flex flex-col items-center justify-center py-20 sm:py-24 text-[#9CA3AF]">
+          <span class="text-6xl mb-4">🥘</span>
+          <p class="text-base font-medium text-center">Add ingredients on the left to find recipes</p>
+          <p class="text-sm mt-2 text-center md:hidden">Or tap <strong>Filters</strong> above to get started</p>
+        </div>
+      </main>
+
+      <!-- ── Desktop-only permanent Shopping List sidebar ──────────── -->
+      <div class="desktop-sidebar-panel bg-white dark:bg-[#000000] transition-colors duration-300">
+        <!-- Sidebar header -->
+        <div class="flex items-center justify-between px-4 py-4 border-b border-neutral-100 dark:border-[#222222] flex-shrink-0 transition-colors duration-300">
+          <div>
+            <h3 class="font-bold text-[#111] dark:text-[#F8FAFC] flex items-center gap-2 text-sm">
+              🛒 Shopping List
+              <span x-show="$store.shopping.totalCount > 0"
+                    class="bg-accent text-white text-[10px] font-bold px-2 py-0.5 rounded-full"
+                    x-text="$store.shopping.uncheckedCount + '/' + $store.shopping.totalCount"></span>
+            </h3>
+            <p class="text-[11px] text-[#666] dark:text-[#94A3B8] mt-0.5">Missing from search results</p>
+          </div>
+        </div>
+        <!-- Manual add -->
+        <div class="px-4 py-3 border-b border-neutral-100 dark:border-[#222222] flex gap-2 transition-colors duration-300" x-data="{ manual: '' }">
+          <input class="input-ring flex-1 px-3 py-2 text-xs bg-neutral-50 dark:bg-[#111111] dark:text-[#F8FAFC] dark:placeholder-[#94A3B8] dark:border-[#222222] transition-colors duration-300"
+             placeholder="Add item manually…"
+                 x-model="manual"
+                 @keydown.enter.prevent="$store.shopping.addManual(manual); manual=''"
+                 autocomplete="off" />
+          <button class="btn-primary px-3 py-2 text-xs"
+                  @click="$store.shopping.addManual(manual); manual=''">+</button>
+        </div>
+        <!-- Items list -->
+        <div class="flex-1 overflow-y-auto scrollbar px-4 py-2">
+          <div x-show="$store.shopping.items.length === 0"
+               class="flex flex-col items-center justify-center h-full text-[#9CA3AF] py-10 transition-colors duration-300">
+            <span class="text-4xl mb-3">🛍️</span>
+            <p class="text-xs font-medium text-center text-[#111] dark:text-[#F8FAFC]">Your list is empty</p>
+            <p class="text-[11px] mt-1 text-center text-[#666] dark:text-[#94A3B8]">Run a search — missing ingredients appear here.</p>
+          </div>
+          <template x-for="item in $store.shopping.items" :key="item.name">
+            <div class="ing-row">
+              <input type="checkbox"
+                     :checked="item.checked"
+                     @change="$store.shopping.toggle(item)"
+                     class="accent-[#FF6B00]" />
+              <div class="flex-1">
+                <p class="text-sm" :class="item.checked ? 'line-through text-[#9CA3AF]' : 'text-[#111] dark:text-[#F8FAFC]'"
+                   x-text="item.name"></p>
+                <p class="text-[11px] text-[#9CA3AF]">From: <span x-text="item.from"></span></p>
+              </div>
+            </div>
+          </template>
+        </div>
+        <!-- Footer -->
+        <div x-show="$store.shopping.items.length > 0"
+             class="px-4 py-3 border-t border-neutral-100 dark:border-[#222222] flex gap-2 flex-shrink-0 transition-colors duration-300">
+          <button class="btn-ghost flex-1 text-xs" @click="$store.shopping.clearChecked()">Clear Checked</button>
+          <button class="btn-ghost flex-1 text-xs text-red-500 border-red-200 hover:border-red-400 hover:bg-red-50"
+                  @click="$store.shopping.clearAll()">Clear All</button>
+        </div>
+      </div>
+
+    </div><!-- end results + sidebar flex -->
+  </div>
+</section>
+
+<!-- ╔══════════════════════════════════════════════════════════════════╗
+     ║  ④ USER PROFILE & BOOKMARKS VIEW                                 ║
+     ╚══════════════════════════════════════════════════════════════════╝ -->
+<section x-show="$store.router.view === 'profile'" x-cloak
+         class="max-w-7xl mx-auto px-3 sm:px-6 py-8">
+  <div class="mb-8">
+    <h2 class="text-2xl font-bold text-[#111] dark:text-[#F8FAFC]">My Profile</h2>
+    <p class="text-[#666] dark:text-[#94A3B8] mt-1 dark:text-[#94A3B8]" x-text="'Welcome back, ' + ($store.auth.displayName || 'Chef') + '!'"></p>
+  </div>
+  
+  <div class="border-b border-neutral-200 dark:border-[#222222] mb-6 flex gap-6 transition-colors duration-300">
+    <button class="pb-3 text-sm font-semibold border-b-2 border-accent text-accent">Bookmarks</button>
+    <button class="pb-3 text-sm font-medium text-neutral-400 cursor-not-allowed">Settings (Coming Soon)</button>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
+    <template x-if="$store.recipe.bookmarks.length === 0">
+      <div class="col-span-full py-12 text-center text-[#666] dark:text-[#94A3B8]">
+        <span class="text-4xl mb-4 block">📚</span>
+        <p>You haven't bookmarked any recipes yet.</p>
+        <button class="mt-4 btn-primary px-6 py-2 rounded-full font-medium" @click="$store.router.go('/home')">Explore Recipes</button>
+      </div>
+    </template>
+    
+    <template x-for="r in $store.recipe.bookmarks" :key="r.id">
+      <div class="group relative bg-white dark:bg-[#000000] border border-neutral-100 dark:border-[#222222] rounded-[var(--r-card)] shadow-xs
+                  hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col h-full
+                  overflow-hidden cursor-pointer active:scale-[0.98]"
+           @click="$store.recipe.open(r.id)">
+        <div class="relative w-full aspect-[4/3] bg-neutral-100 overflow-hidden" :class="imgPhClass(r.id)">
+          <template x-if="r.image_url">
+            <img :src="r.image_url" :alt="r.title" loading="lazy"
+                 class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                 onerror="this.style.display='none'">
+          </template>
+          <template x-if="!r.image_url">
+            <div class="absolute inset-0 flex items-center justify-center text-4xl opacity-50 select-none"
+                 x-text="recipeEmoji(r)"></div>
+          </template>
+          <div class="absolute top-3 right-3 flex gap-2">
+            <template x-if="r.difficulty">
+              <span class="px-2.5 py-1 text-[10px] font-black uppercase tracking-widest rounded-[var(--r-chip)]
+                           shadow-sm backdrop-blur-md bg-white dark:bg-[#000000]/90 transition-colors duration-300"
+                    :class="diffClass(r.difficulty)"
+                    x-text="r.difficulty"></span>
+            </template>
+          </div>
+        </div>
+        <div class="p-4 sm:p-5 flex flex-col flex-1">
+          <h3 class="text-base sm:text-lg font-bold text-[#111] dark:text-[#F8FAFC] leading-tight mb-2 group-hover:text-accent transition-colors line-clamp-2"
+              x-text="r.title"></h3>
+          <div class="mt-auto pt-4 flex items-center justify-between text-[#666] dark:text-[#94A3B8] text-xs sm:text-sm font-medium border-t border-neutral-50 dark:border-[#222222] transition-colors duration-300">
+            <span class="flex items-center gap-1.5"><span class="text-base opacity-75">⏱</span> <span x-text="r.cooking_time"></span>m</span>
+            <span class="flex items-center gap-1.5"><span class="text-base opacity-75">🍽</span> <span x-text="r.servings"></span></span>
+            <span class="flex items-center gap-1.5"><span class="text-base opacity-75">🛒</span> <span x-text="r.ingredient_count"></span></span>
+          </div>
+          <button class="absolute bottom-4 right-4 bg-white dark:bg-[#000000]/80 p-2 rounded-full shadow-md text-accent hover:bg-accent hover:text-white transition-colors z-10"
+                  @click.stop="$store.recipe.toggleBookmark(r.id)"
+                  title="Remove Bookmark">
+            <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+          </button>
+        </div>
+      </div>
+    </template>
+  </div>
+</section>
+
+<!-- ╔══════════════════════════════════════════════════════════════════╗
+     ║  ③ · A  MOBILE FILTER BOTTOM SHEET                             ║
+     ╚══════════════════════════════════════════════════════════════════╝ -->
+<div x-show="$store.ui.filterSheetOpen" x-cloak
+     class="fixed inset-0 z-[55] flex flex-col justify-end md:hidden"
+     x-transition:enter="transition-opacity duration-200"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100"
+     x-transition:leave="transition-opacity duration-150"
+     x-transition:leave-start="opacity-100"
+     x-transition:leave-end="opacity-0">
+  <!-- Backdrop -->
+  <div class="absolute inset-0 bg-white/40 dark:bg-[#000000]/80 backdrop-blur-sm transition-colors duration-300"
+       @click="$store.ui.closeFilterSheet()"></div>
+  <!-- Sheet -->
+  <div class="relative bg-white dark:bg-[#000000] rounded-t-3xl shadow-2xl max-h-[85dvh] flex flex-col hw transition-colors duration-300"
+       x-show="$store.ui.filterSheetOpen"
+       x-transition:enter="transition duration-300 ease-out"
+       x-transition:enter-start="translate-y-full opacity-70"
+       x-transition:enter-end="translate-y-0 opacity-100"
+       x-transition:leave="transition duration-200 ease-in"
+       x-transition:leave-start="translate-y-0 opacity-100"
+       x-transition:leave-end="translate-y-full opacity-0"
+       @click.stop>
+    <!-- Handle -->
+    <div class="flex justify-center pt-3 pb-1 flex-shrink-0">
+      <div class="w-10 h-1 bg-neutral-200 rounded-full"></div>
+    </div>
+    <!-- Sheet header -->
+    <div class="flex items-center justify-between px-5 py-3 border-b border-neutral-100 dark:border-[#222222] flex-shrink-0 transition-colors duration-300">
+      <h3 class="font-bold text-[#111] dark:text-[#F8FAFC] flex items-center gap-2">
+        <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path d="M3 6h18M7 12h10M11 18h2"/>
+        </svg>
+        Refine Results
+      </h3>
+      <button class="btn-icon" @click="$store.ui.closeFilterSheet()">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <!-- Sheet content -->
+    <div class="flex-1 overflow-y-auto scrollbar px-5 py-4 space-y-5"
+         x-data="{ inp: '' }">
+      <!-- Ingredient input -->
+      <div>
+        <label class="text-xs font-semibold text-[#666] dark:text-[#94A3B8] uppercase tracking-wide mb-2 block">Add Ingredients</label>
+        <div class="flex gap-2">
+          <input class="input-ring flex-1 px-4 py-3 text-sm bg-neutral-50 dark:bg-[#111111]"
+                 placeholder="e.g. chicken, onion…"
+                 x-model="inp"
+                 @keydown.enter.prevent="if(inp.trim()){ $store.search.addChip(inp); inp=''; }"
+                 autocomplete="off" />
+          <button class="btn-primary px-4 py-3 text-sm"
+                  @click="if(inp.trim()){ $store.search.addChip(inp); inp=''; }">+</button>
+        </div>
+        <!-- Active chips -->
+        <div class="chip-carousel mt-3" x-show="$store.search.chips.length > 0">
+          <template x-for="chip in $store.search.chips" :key="chip">
+            <span class="chip chip-pop flex-shrink-0">
+              <span x-text="chip"></span>
+              <button class="chip-x" @click="$store.search.removeChip(chip)">✕</button>
+            </span>
+          </template>
+        </div>
+      </div>
+      <!-- Min match slider -->
+      <div>
+        <div class="flex justify-between mb-1">
+          <label class="text-xs font-semibold text-[#666] dark:text-[#94A3B8] uppercase tracking-wide">Min Match</label>
+          <span class="text-xs font-bold text-accent" x-text="$store.search.filters.minMatchPct + '%'"></span>
+        </div>
+        <input type="range" min="0" max="100" step="10"
+               class="w-full accent-[#FF6B00] cursor-pointer"
+               x-model.number="$store.search.filters.minMatchPct" />
+      </div>
+      <!-- Dietary -->
+      <div>
+        <label class="text-xs font-semibold text-[#666] dark:text-[#94A3B8] uppercase tracking-wide mb-2 block">Dietary</label>
+        <div class="flex flex-wrap gap-2">
+          <template x-for="badge in ['Vegan','Vegetarian','Gluten-Free','Dairy-Free','Keto']" :key="badge">
+            <button class="filter-chip text-sm"
+                    :class="$store.search.hasDietary(badge) ? 'active' : ''"
+                    @click="$store.search.toggleDietary(badge)"
+                    x-text="badge"></button>
+          </template>
+        </div>
+      </div>
+      <!-- Cook time -->
+      <div>
+        <label class="text-xs font-semibold text-[#666] dark:text-[#94A3B8] uppercase tracking-wide mb-2 block">Cook Time</label>
+        <div class="flex flex-wrap gap-2">
+          <template x-for="[label,val] in [['Any',null],['≤15m',15],['≤30m',30],['≤60m',60]]" :key="label">
+            <button class="filter-chip text-sm"
+                    :class="$store.search.filters.maxTime === val ? 'active' : ''"
+                    @click="$store.search.filters.maxTime = val"
+                    x-text="label"></button>
+          </template>
+        </div>
+      </div>
+      <!-- Difficulty -->
+      <div>
+        <label class="text-xs font-semibold text-[#666] dark:text-[#94A3B8] uppercase tracking-wide mb-2 block">Difficulty</label>
+        <div class="flex flex-wrap gap-2">
+          <template x-for="[lbl,val] in [['All',null],['Easy','easy'],['Medium','medium'],['Hard','hard']]" :key="lbl">
+            <button class="filter-chip text-sm"
+                    :class="$store.search.filters.difficulty === val ? 'active' : ''"
+                    @click="$store.search.filters.difficulty = val"
+                    x-text="lbl"></button>
+          </template>
+        </div>
+      </div>
+    </div>
+    <!-- Apply button -->
+    <div class="px-5 py-4 border-t border-neutral-100 dark:border-[#222222] flex gap-3 flex-shrink-0 transition-colors duration-300">
+      <button class="btn-ghost flex-1 text-sm" @click="$store.search.clearAll(); $store.ui.closeFilterSheet()">
+        Reset
+      </button>
+      <button class="btn-primary flex-1 text-sm justify-center"
+              @click="$store.search.chips.length ? $store.search.execute() : null; $store.ui.closeFilterSheet()">
+        Apply Filters
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ╔══════════════════════════════════════════════════════════════════╗
+     ║  ④ RECIPE DETAIL MODAL                                          ║
+     ╚══════════════════════════════════════════════════════════════════╝ -->
+<div x-show="$store.ui.showModal" x-cloak
+     class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+     x-transition:enter="transition-opacity duration-250 ease-out"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100"
+     x-transition:leave="transition-opacity duration-200 ease-in"
+     x-transition:leave-start="opacity-100"
+     x-transition:leave-end="opacity-0">
+
+  <!-- Backdrop -->
+  <div class="absolute inset-0 bg-white/40 dark:bg-[#000000]/80 backdrop-blur-sm transition-colors duration-300" @click="$store.recipe.close()"></div>
+
+  <!-- Modal panel -->
+  <div class="modal-inner relative bg-white dark:bg-[#000000] w-full max-w-4xl rounded-3xl sm:rounded-2xl shadow-2xl
+              overflow-hidden flex flex-col max-h-[95dvh] transition-colors duration-300"
+       x-show="$store.ui.showModal"
+       x-transition:enter="transition duration-350 ease-out"
+       x-transition:enter-start="opacity-0 translate-y-8 scale-95"
+       x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+       x-transition:leave="transition duration-200 ease-in"
+       x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+       x-transition:leave-end="opacity-0 translate-y-6 scale-97"
+       @click.stop>
+
+    <!-- Close button -->
+    <button class="absolute top-4 right-4 z-10 btn-icon bg-black/20 hover:bg-black/40
+                   text-white no-print"
+            @click="$store.recipe.close()" aria-label="Close">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path d="M18 6 6 18M6 6l12 12"/>
+      </svg>
+    </button>
+
+    <!-- Loading state -->
+    <div x-show="$store.recipe.loading" class="flex items-center justify-center py-32">
+      <svg class="w-10 h-10 animate-spin text-accent" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+      </svg>
+    </div>
+
+    <!-- Recipe content -->
+    <template x-if="!$store.recipe.loading && $store.recipe.detail">
+      <div class="flex flex-col h-full overflow-hidden">
+
+        <!-- Hero image (full-width on mobile, anchors top on all screens) -->
+        <div class="h-52 sm:h-64 md:h-72 w-full relative flex-shrink-0 overflow-hidden">
+          <template x-if="$store.recipe.detail.image_url">
+            <img :src="$store.recipe.detail.image_url"
+                 :alt="$store.recipe.detail.title"
+                 class="w-full h-full object-cover" />
+          </template>
+          <template x-if="!$store.recipe.detail.image_url">
+            <div class="w-full h-full flex items-center justify-center text-8xl"
+                 :class="imgPhClass($store.recipe.detail.id)">
+              <span x-text="recipeEmoji($store.recipe.detail)"></span>
+            </div>
+          </template>
+          <!-- Gradient overlay -->
+          <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent"></div>
+          <!-- Title overlay -->
+          <div class="absolute bottom-0 left-0 right-0 p-4 sm:p-5">
+            <div class="flex flex-wrap gap-1.5 mb-2">
+              <template x-for="badge in ($store.recipe.detail.category_badges || [])" :key="badge">
+                <span class="text-[11px] bg-white dark:bg-[#000000]/20 backdrop-blur text-white font-medium
+                             px-2 py-0.5 rounded-full transition-colors duration-300" x-text="badge"></span>
+              </template>
+            </div>
+            <h2 class="text-white text-xl sm:text-2xl md:text-3xl font-bold leading-tight"
+                x-text="$store.recipe.detail.title"></h2>
+          </div>
+        </div>
+
+        <!-- Action bar -->
+        <div class="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-neutral-100 dark:border-[#222222] flex-shrink-0 no-print transition-colors duration-300">
+          <!-- Meta -->
+          <div class="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm text-[#666] dark:text-[#94A3B8] flex-wrap">
+            <span>⏱ <span class="font-semibold text-[#111] dark:text-[#F8FAFC]" x-text="fmtTime($store.recipe.detail.cooking_time)"></span></span>
+            <span>👥 <span class="font-semibold text-[#111] dark:text-[#F8FAFC]" x-text="$store.recipe.detail.servings"></span> srv</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                  :class="diffClass($store.recipe.detail.difficulty)"
+                  x-text="capFirst($store.recipe.detail.difficulty)"></span>
+          </div>
+          <!-- Buttons -->
+          <div class="flex items-center gap-1">
+            <button class="btn-icon"
+                    :class="$store.recipe.isBookmarked($store.recipe.detail.id) ? 'active' : ''"
+                    @click="$store.recipe.toggleBookmark($store.recipe.detail.id)"
+                    :aria-label="$store.recipe.isBookmarked($store.recipe.detail.id) ? 'Remove bookmark' : 'Bookmark'">
+              <svg class="w-5 h-5" :fill="$store.recipe.isBookmarked($store.recipe.detail.id) ? 'currentColor' : 'none'"
+                   stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>
+              </svg>
+            </button>
+            <button class="btn-icon" @click="$store.recipe.print()" aria-label="Print recipe">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <rect x="6" y="14" width="12" height="8" rx="1"/>
+              </svg>
+            </button>
+            <button class="btn-icon" @click="Alpine.store('chatbot').isOpen = true"
+                    title="Ask SousAI" aria-label="Open AI assistant">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Scrollable body: side-by-side on md+, stacked on mobile -->
+        <div class="flex-1 overflow-y-auto scrollbar">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-0 divide-y md:divide-y-0 md:divide-x divide-neutral-100 dark:divide-[#222222] h-full">
+
+            <!-- LEFT: Ingredients + serving calculator -->
+            <div class="p-4 sm:p-5"
+                 x-data="{
+                   get s() { return $store.recipe.userServings; },
+                   get scale() { return $store.recipe.scaleFactor; }
+                 }">
+
+              <!-- Serving calculator -->
+              <div class="flex items-center justify-between mb-5">
+                <h3 class="font-bold text-[#111] dark:text-[#F8FAFC] text-base">Ingredients</h3>
+                <div class="flex items-center gap-2 bg-neutral-50 dark:bg-[#111111] rounded-full px-3 py-1.5 border border-neutral-200 dark:border-[#222222] transition-colors duration-300">
+                  <button class="w-8 h-8 rounded-full bg-white dark:bg-[#000000] shadow-sm border border-neutral-200 dark:border-[#222222]
+                                 flex items-center justify-center text-accent font-bold text-sm
+                                 hover:bg-accent hover:text-white hover:border-accent transition-colors"
+                          @click="$store.recipe.adjustServings(-1)" aria-label="Decrease servings">−</button>
+                  <span class="text-sm font-semibold text-[#111] dark:text-[#F8FAFC] min-w-[60px] text-center">
+                    <span x-text="$store.recipe.userServings"></span>
+                    <span class="text-[#666] dark:text-[#94A3B8] font-normal"> srv</span>
+                  </span>
+                  <button class="w-8 h-8 rounded-full bg-white dark:bg-[#000000] shadow-sm border border-neutral-200 dark:border-[#222222]
+                                 flex items-center justify-center text-accent font-bold text-sm
+                                 hover:bg-accent hover:text-white hover:border-accent transition-colors"
+                          @click="$store.recipe.adjustServings(1)" aria-label="Increase servings">+</button>
+                </div>
+              </div>
+
+              <!-- Ingredient checklist -->
+              <div class="space-y-0">
+                <template x-for="ing in ($store.recipe.detail.ingredients || [])" :key="ing.id">
+                  <div class="ing-row" x-data="{ checked: false }">
+                    <input type="checkbox" x-model="checked"
+                           class="w-5 h-5 rounded accent-[#FF6B00] flex-shrink-0"
+                           :aria-label="'Check off ' + ing.item_name" />
+                    <span :class="checked ? 'line-through text-[#9CA3AF]' : 'text-[#111] dark:text-[#F8FAFC]'"
+                          class="text-sm flex-1 transition-colors">
+                      <span class="font-semibold text-[#111] dark:text-[#F8FAFC] transition-colors duration-200" x-text="$store.recipe.scaleQty(ing.quantity)"></span>
+                      <span class="text-[#111] dark:text-[#F8FAFC] transition-colors duration-200"> <span x-text="ing.unit"></span></span>
+                      <span class="text-[#111] dark:text-[#F8FAFC] transition-colors duration-200" x-text="' ' + ing.item_name"></span>
+                    </span>
+                    <button class="text-[10px] text-[#9CA3AF] hover:text-accent transition-colors flex-shrink-0 px-2 py-1"
+                            @click="$store.recipe.askSubstitution(ing.item_name)"
+                            title="Ask AI for substitution">
+                      ↔ sub
+                    </button>
+                  </div>
+                </template>
+              </div>
+
+              <!-- Scale note -->
+              <p x-show="$store.recipe.scaleFactor !== 1"
+                 class="mt-3 text-[11px] text-[#9CA3AF] italic">
+                Quantities scaled for <span x-text="$store.recipe.userServings"></span> servings
+                (original: <span x-text="$store.recipe.detail.servings"></span>)
+              </p>
+            </div>
+
+            <!-- RIGHT: Step-by-step instructions -->
+            <div class="p-4 sm:p-5">
+              <h3 class="font-bold text-[#111] dark:text-[#F8FAFC] text-base mb-5">Instructions</h3>
+              <ol class="space-y-4">
+                <template x-for="(step, idx) in ($store.recipe.detail.instructions_json || [])" :key="idx">
+                  <li class="flex gap-3 cursor-pointer group"
+                      @click="$store.recipe.toggleStep(idx)">
+                    <span class="step-num flex-shrink-0 transition-colors"
+                          :class="$store.recipe.isStepDone(idx)
+                            ? 'bg-green-500'
+                            : 'bg-accent'"
+                          x-text="idx + 1"></span>
+                    <p class="text-sm text-[#444] leading-relaxed pt-0.5 transition-colors"
+                       :class="$store.recipe.isStepDone(idx) ? 'line-through text-[#9CA3AF]' : ''"
+                       x-text="step"></p>
+                  </li>
+                </template>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+</div>
+
+<!-- ╔══════════════════════════════════════════════════════════════════╗
+     ║  ⑤ SHOPPING LIST DRAWER (Mobile & Tablet overlay)              ║
+     ╚══════════════════════════════════════════════════════════════════╝ -->
+<div x-show="$store.ui.showDrawer" x-cloak
+     class="fixed inset-0 z-50 flex justify-end lg:hidden"
+     x-transition:enter="transition-opacity duration-250 ease-out"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100"
+     x-transition:leave="transition-opacity duration-200 ease-in"
+     x-transition:leave-start="opacity-100"
+     x-transition:leave-end="opacity-0">
+
+  <!-- Backdrop -->
+  <div class="absolute inset-0 bg-white/40 dark:bg-[#000000]/80 backdrop-blur-sm transition-colors duration-300" @click="$store.ui.closeDrawer()"></div>
+
+  <!-- Drawer panel -->
+  <div id="drawer-panel"
+       class="relative bg-white dark:bg-[#000000] w-full sm:w-96 h-full flex flex-col shadow-2xl transition-colors duration-300"
+       x-show="$store.ui.showDrawer"
+       x-transition:enter="transition duration-350 ease-out"
+       x-transition:enter-start="opacity-60 translate-x-full"
+       x-transition:enter-end="opacity-100 translate-x-0"
+       x-transition:leave="transition duration-250 ease-in"
+       x-transition:leave-start="opacity-100 translate-x-0"
+       x-transition:leave-end="opacity-0 translate-x-full"
+       @click.stop>
+
+    <!-- Drawer header -->
+    <div class="flex items-center justify-between px-5 py-4 border-b border-neutral-100 dark:border-[#222222] transition-colors duration-300">
+      <div>
+        <h2 class="font-bold text-[#111] dark:text-[#F8FAFC] flex items-center gap-2">
+          🛒 Shopping List
+          <span x-show="$store.shopping.totalCount > 0"
+                class="bg-accent text-white text-[11px] font-bold px-2 py-0.5 rounded-full"
+                x-text="$store.shopping.uncheckedCount + '/' + $store.shopping.totalCount"></span>
+        </h2>
+        <p class="text-xs text-[#666] dark:text-[#94A3B8] mt-0.5">Missing ingredients from your search results</p>
+      </div>
+      <button class="btn-icon" @click="$store.ui.closeDrawer()" aria-label="Close drawer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Manual add row -->
+    <div class="px-5 py-3 border-b border-neutral-100 dark:border-[#222222] flex gap-2 transition-colors duration-300" x-data="{ manual: '' }">
+      <input class="input-ring flex-1 px-3 py-3 text-sm bg-neutral-50 dark:bg-[#111111] dark:text-[#F8FAFC] dark:placeholder-[#94A3B8] dark:border-[#222222] transition-colors duration-300"
+             placeholder="Add item manually…"
+             x-model="manual"
+             @keydown.enter.prevent="$store.shopping.addManual(manual); manual=''"
+             autocomplete="off" />
+      <button class="btn-primary px-4 py-3 text-sm"
+              @click="$store.shopping.addManual(manual); manual=''">+</button>
+    </div>
+
+    <!-- Items list -->
+    <div class="flex-1 overflow-y-auto scrollbar px-5 py-2">
+      <!-- Empty state -->
+      <div x-show="$store.shopping.items.length === 0"
+           class="flex flex-col items-center justify-center h-full text-[#9CA3AF] dark:text-[#94A3B8] py-16 transition-colors duration-300">
+        <span class="text-5xl mb-3">🛍️</span>
+        <p class="text-sm font-medium text-[#111] dark:text-[#F8FAFC]">Your list is empty</p>
+        <p class="text-xs mt-1 text-center max-w-[200px] text-[#666] dark:text-[#94A3B8]">
+          Run a search — missing ingredients appear here automatically.
+        </p>
+      </div>
+
+      <!-- Ingredient items -->
+      <template x-for="item in $store.shopping.items" :key="item.name">
+        <div class="ing-row">
+          <input type="checkbox"
+                 :checked="item.checked"
+                 @change="$store.shopping.toggle(item)"
+                 class="accent-[#FF6B00]" />
+          <div class="flex-1">
+            <p class="text-sm" :class="item.checked ? 'line-through text-[#9CA3AF]' : 'text-[#111] dark:text-[#F8FAFC]'"
+               x-text="item.name"></p>
+            <p class="text-[11px] text-[#9CA3AF]">From: <span x-text="item.from"></span></p>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- Drawer footer -->
+    <div x-show="$store.shopping.items.length > 0"
+         class="px-5 py-4 border-t border-neutral-100 dark:border-[#222222] flex gap-2 transition-colors duration-300">
+      <button class="btn-ghost flex-1 text-sm"
+              @click="$store.shopping.clearChecked()">
+        Clear Checked
+      </button>
+      <button class="btn-ghost flex-1 text-sm text-red-500 border-red-200 hover:border-red-400 hover:bg-red-50 hover:text-red-600"
+              @click="$store.shopping.clearAll()">
+        Clear All
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ╔══════════════════════════════════════════════════════════════════╗
+     ║  ⑥ AUTH MODAL (Login / Signup)                                  ║
+     ╚══════════════════════════════════════════════════════════════════╝ -->
+<div x-show="$store.ui.showAuthModal" x-cloak
+     class="fixed inset-0 z-[60] flex items-center justify-center p-4"
+     x-transition:enter="transition-opacity duration-200"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100"
+     x-transition:leave="transition-opacity duration-150"
+     x-transition:leave-start="opacity-100"
+     x-transition:leave-end="opacity-0">
+
+  <div class="absolute inset-0 bg-white/40 dark:bg-[#000000]/80 backdrop-blur-sm transition-colors duration-300" @click="$store.ui.closeAuth()"></div>
+
+  <div class="relative bg-white dark:bg-[#000000] rounded-3xl shadow-2xl w-full max-w-md p-6 sm:p-8 transition-colors duration-300"
+       x-show="$store.ui.showAuthModal"
+       x-transition:enter="transition duration-300 ease-out"
+       x-transition:enter-start="opacity-0 scale-95 translate-y-4"
+       x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+       x-transition:leave="transition duration-200 ease-in"
+       x-transition:leave-start="opacity-100 scale-100"
+       x-transition:leave-end="opacity-0 scale-95"
+       @click.stop
+       x-data="{ name: '', email: '', password: '' }">
+
+    <!-- Close -->
+    <button class="absolute top-4 right-4 btn-icon" @click="$store.ui.closeAuth()">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M18 6 6 18M6 6l12 12"/>
+      </svg>
+    </button>
+
+    <!-- Header -->
+    <div class="text-center mb-6">
+      <span class="text-4xl">🍳</span>
+      <h2 class="text-2xl font-extrabold text-[#111] dark:text-[#F8FAFC] mt-2 dark:text-[#F8FAFC]"
+          x-text="$store.ui.authMode === 'login' ? 'Welcome back!' : 'Join RuSank Labs'"></h2>
+      <p class="text-sm text-[#666] dark:text-[#94A3B8] mt-1 dark:text-[#94A3B8]"
+         x-text="$store.ui.authMode === 'login'
+           ? 'Sign in to access your recipes and AI assistant.'
+           : 'Create a free account to save recipes and chat with SousAI.'">
+      </p>
+    </div>
+
+    <!-- Error -->
+    <div x-show="$store.auth.error"
+         class="mb-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">
+      <span x-text="$store.auth.error"></span>
+    </div>
+
+    <!-- Login form -->
+    <form x-show="$store.ui.authMode === 'login'"
+          @submit.prevent="$store.auth.login(email, password)"
+          class="space-y-4">
+      <div>
+        <label class="text-sm font-medium text-[#111] dark:text-[#F8FAFC] mb-1.5 block" for="auth-email">Email</label>
+        <input id="auth-email" type="email" x-model="email" required autocomplete="email"
+               class="input-ring w-full px-4 py-3 text-sm bg-neutral-50 dark:bg-[#111111]"
+               placeholder="you@example.com" />
+      </div>
+      <div>
+        <label class="text-sm font-medium text-[#111] dark:text-[#F8FAFC] mb-1.5 block" for="auth-password">Password</label>
+        <input id="auth-password" type="password" x-model="password" required autocomplete="current-password"
+               class="input-ring w-full px-4 py-3 text-sm bg-neutral-50 dark:bg-[#111111]"
+               placeholder="••••••••" />
+      </div>
+      <button type="submit"
+              class="btn-primary w-full py-3 justify-center mt-2"
+              :disabled="$store.auth.loading">
+        <template x-if="$store.auth.loading">
+          <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+          </svg>
+        </template>
+        <span x-text="$store.auth.loading ? 'Signing in…' : 'Sign In'"></span>
+      </button>
+    </form>
+
+    <!-- Signup form -->
+    <form x-show="$store.ui.authMode === 'signup'"
+          @submit.prevent="$store.auth.signup(name, email, password)"
+          class="space-y-4">
+      <div>
+        <label class="text-sm font-medium text-[#111] dark:text-[#F8FAFC] mb-1.5 block" for="signup-name">Full Name</label>
+        <input id="signup-name" type="text" x-model="name" required autocomplete="name"
+               class="input-ring w-full px-4 py-3 text-sm bg-neutral-50 dark:bg-[#111111]"
+               placeholder="Your name" />
+      </div>
+      <div>
+        <label class="text-sm font-medium text-[#111] dark:text-[#F8FAFC] mb-1.5 block" for="signup-email">Email</label>
+        <input id="signup-email" type="email" x-model="email" required autocomplete="email"
+               class="input-ring w-full px-4 py-3 text-sm bg-neutral-50 dark:bg-[#111111]"
+               placeholder="you@example.com" />
+      </div>
+      <div>
+        <label class="text-sm font-medium text-[#111] dark:text-[#F8FAFC] mb-1.5 block" for="signup-password">Password</label>
+        <input id="signup-password" type="password" x-model="password" required minlength="8"
+               autocomplete="new-password"
+               class="input-ring w-full px-4 py-3 text-sm bg-neutral-50 dark:bg-[#111111]"
+               placeholder="At least 8 characters" />
+      </div>
+      <button type="submit"
+              class="btn-primary w-full py-3 justify-center mt-2"
+              :disabled="$store.auth.loading">
+        <template x-if="$store.auth.loading">
+          <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+          </svg>
+        </template>
+        <span x-text="$store.auth.loading ? 'Creating account…' : 'Create Account'"></span>
+      </button>
+    </form>
+
+    <!-- Mode toggle -->
+    <p class="text-center text-sm text-[#666] dark:text-[#94A3B8] mt-5 dark:text-[#94A3B8]">
+      <template x-if="$store.ui.authMode === 'login'">
+        <span>
+          Don't have an account?
+          <button class="text-accent font-semibold hover:underline"
+                  @click="$store.ui.authMode = 'signup'; $store.auth.error = null">
+            Sign up free
+          </button>
+        </span>
+      </template>
+      <template x-if="$store.ui.authMode === 'signup'">
+        <span>
+          Already have an account?
+          <button class="text-accent font-semibold hover:underline"
+                  @click="$store.ui.authMode = 'login'; $store.auth.error = null">
+            Sign in
+          </button>
+        </span>
+      </template>
+    </p>
+  </div>
+</div>
+
+<!-- ╔══════════════════════════════════════════════════════════════════╗
+     ║  ⑦ TOAST NOTIFICATION STACK                                     ║
+     ╚══════════════════════════════════════════════════════════════════╝ -->
+<div class="fixed top-4 right-4 z-[70] flex flex-col gap-2.5 no-print max-w-[calc(100vw-2rem)]" aria-live="polite">
+  <template x-for="toast in $store.ui.toasts" :key="toast.id">
+    <div class="toast-enter flex items-center gap-3 px-4 py-3 rounded-2xl shadow-lg text-sm font-medium
+                w-[min(320px,calc(100vw-2rem))] border"
+         :class="{
+           'bg-green-50  text-green-800  border-green-200' : toast.type === 'success',
+           'bg-red-50    text-red-800    border-red-200'   : toast.type === 'error',
+           'bg-amber-50  text-amber-800  border-amber-200' : toast.type === 'warning',
+           'bg-blue-50   text-blue-800   border-blue-200'  : toast.type === 'info',
+         }">
+      <span :class="{
+                'text-green-500': toast.type === 'success',
+                'text-red-500':   toast.type === 'error',
+                'text-amber-500': toast.type === 'warning',
+                'text-blue-500':  toast.type === 'info',
+              }"
+            x-text="toast.type === 'success' ? '✓' : toast.type === 'error' ? '✕' : toast.type === 'warning' ? '⚠' : 'ℹ'">
+      </span>
+      <span x-text="toast.message" class="flex-1"></span>
+      <button class="opacity-50 hover:opacity-100 transition-opacity ml-1 w-6 h-6 flex items-center justify-center"
+              @click="$store.ui.toasts = $store.ui.toasts.filter(t => t.id !== toast.id)">✕</button>
+    </div>
+  </template>
+</div>
+
+<!-- ╔══════════════════════════════════════════════════════════════════╗
+     ║  ⑧ AI SOUSAI FLOATING WIDGET                                   ║
+     ╚══════════════════════════════════════════════════════════════════╝ -->
+<!-- SousAI Modal Wrapper -->
+<div x-show="$store.chatbot.isOpen"
+     class="fixed inset-0 z-50 flex items-center justify-center no-print"
+     style="display: none;"
+     x-effect="if ($store.chatbot.isOpen) { $store.chatbot._scrollBottom(); setTimeout(() => { document.getElementById('chatbot-input')?.focus(); }, 350); }"
+     x-cloak>
+  <!-- Soft blurred backdrop overlay -->
+  <div class="absolute inset-0 bg-white/40 dark:bg-[#000000]/80 backdrop-blur-sm transition-colors duration-300"
+       x-show="$store.chatbot.isOpen"
+       x-transition:enter="backdrop-transition-enter"
+       x-transition:leave="backdrop-transition-leave"
+       @click="$store.chatbot.isOpen = false">
+  </div>
+
+  <!-- Chat panel — full-screen on mobile, centered modal on desktop -->
+  <div id="ai-chat-panel"
+       x-show="$store.chatbot.isOpen"
+       class="relative z-10 bg-white dark:bg-[#000000] shadow-2xl border border-neutral-100 dark:border-[#222222] flex flex-col overflow-hidden hw transition-colors duration-300"
+       x-transition:enter="modal-transition-enter"
+       x-transition:leave="modal-transition-leave">
+
+    <!-- Chat header -->
+    <div class="flex items-center justify-between px-5 sm:px-6 py-4 flex-shrink-0"
+         style="background-color: #FF6B00;">
+      <div class="flex items-center gap-3">
+        <span class="text-2xl flex items-center justify-center w-10 h-10 rounded-full bg-white dark:bg-[#000000]/20 transition-colors duration-300">🤖</span>
+        <div>
+          <h3 class="text-white font-bold text-base leading-tight">SousAI</h3>
+          <p class="text-white/80 text-[12px] font-medium">Powered by Gemini AI • Recipes &amp; Cooking Assistant</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button class="w-10 h-10 rounded-full bg-white dark:bg-[#000000]/15 hover:bg-white dark:bg-[#000000]/25 text-white
+                       flex items-center justify-center text-lg font-semibold transition-all duration-200 hover:scale-105 active:scale-95"
+                @click="$store.chatbot.clear()" title="Reset Conversation">
+          ↺
+        </button>
+        <button class="w-10 h-10 rounded-full bg-white dark:bg-[#000000]/15 hover:bg-white dark:bg-[#000000]/25 text-white
+                       flex items-center justify-center transition-colors"
+                @click="$store.chatbot.isOpen = false" title="Close Chat"
+                aria-label="Close SousAI">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Messages area -->
+    <div id="chat-messages"
+         class="flex-1 overflow-y-auto scrollbar p-4 sm:p-6 flex flex-col gap-4 bg-neutral-50 dark:bg-[#111111]">
+
+      <!-- Welcome message -->
+      <template x-if="$store.chatbot.messages.length === 0">
+        <div class="bubble-bot">
+          👋 Hi! I'm SousAI. Ask me anything about recipes, ingredients,
+          cooking techniques, or substitutions! Let's make something delicious!
+        </div>
+      </template>
+
+      <template x-for="msg in $store.chatbot.messages" :key="msg.ts">
+        <div :class="msg.role === 'user' ? 'bubble-user' : 'bubble-bot'"
+             x-text="msg.content">
+        </div>
+      </template>
+
+      <!-- Typing indicator -->
+      <div x-show="$store.chatbot.loading" class="bubble-bot flex items-center gap-1.5 py-3 px-4">
+        <span class="typing-dot"></span>
+        <span class="typing-dot"></span>
+        <span class="typing-dot"></span>
+      </div>
+    </div>
+
+    <!-- Input row -->
+    <div class="p-3 sm:p-4 bg-white dark:bg-[#111111] border-t border-neutral-100 dark:border-[#222222] flex items-center gap-2 sm:gap-3 flex-shrink-0 transition-colors duration-300">
+      <input id="chatbot-input"
+             class="flex-1 px-4 sm:px-5 py-3 sm:py-3.5 text-sm bg-neutral-50 dark:bg-[#111111] border border-neutral-200 dark:border-[#222222] rounded-full
+                    focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent
+                    transition-all placeholder-neutral-400"
+             placeholder="Ask SousAI a question regarding this recipe..."
+             x-model="$store.chatbot.input"
+             @keydown.enter.prevent="$store.chatbot.sendMessage()"
+             :disabled="$store.chatbot.loading"
+             autocomplete="off" />
+      <button class="w-12 h-12 sm:px-5 sm:py-3.5 sm:w-auto rounded-full bg-accent hover:bg-accent/90
+                     text-white flex items-center justify-center gap-2 shadow-md
+                     transition-all duration-200 hover:scale-105 active:scale-95
+                     disabled:opacity-50 disabled:pointer-events-none flex-shrink-0"
+              @click="$store.chatbot.sendMessage()"
+              :disabled="!$store.chatbot.input.trim() || $store.chatbot.loading"
+              aria-label="Send message">
+        <span class="hidden sm:inline text-sm font-semibold tracking-wide">Send</span>
+        <svg class="w-4 h-4 sm:w-4 sm:h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path d="M5 12h14M12 5l7 7-7 7"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Minimalist sticky launcher icon at bottom-right -->
+<!-- On mobile, move fab slightly above bottom nav -->
+<div id="chatbot-fab" class="fixed z-40 flex flex-col items-end gap-3 no-print"
+     style="bottom: calc(env(safe-area-inset-bottom) + 76px); right: 16px;"
+     :style="'bottom: calc(env(safe-area-inset-bottom) + ' + (window.innerWidth < 768 ? '76' : '24') + 'px); right: 16px;'">
+  <!-- FAB toggle button -->
+  <button id="btn-chatbot-toggle"
+          class="w-14 h-14 rounded-full bg-accent text-white shadow-lg
+                 flex items-center justify-center transition-all duration-200
+                 hover:scale-105 active:scale-95"
+          :class="$store.chatbot.isOpen ? 'opacity-0 scale-75 pointer-events-none' : 'fab-pulse opacity-100 scale-100'"
+          @click="$store.chatbot.toggle()"
+          :aria-label="$store.chatbot.isOpen ? 'Close SousAI' : 'Open SousAI'"
+          :title="$store.chatbot.isOpen ? 'Close SousAI' : 'Ask SousAI anything'">
+    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+    </svg>
+    <!-- Unread indicator dot -->
+    <span x-show="!$store.chatbot.isOpen && $store.chatbot.messages.length > 0"
+          class="absolute top-1 right-1 w-3 h-3 bg-green-400 rounded-full border-2 border-white"></span>
+  </button>
+</div>
+
+<!-- ╔══════════════════════════════════════════════════════════════════╗
+     ║  ⑨ MOBILE BOTTOM NAVIGATION BAR (< 768px)                      ║
+     ╚══════════════════════════════════════════════════════════════════╝ -->
+<nav class="bottom-nav-bar bottom-nav no-print" role="navigation" aria-label="Mobile navigation">
+  <!-- Home -->
+  <button class="bottom-nav-item"
+          :class="$store.router.view === 'home' ? 'active' : ''"
+          @click="$store.router.go('/')"
+          id="mobile-nav-home">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+      <polyline points="9 22 9 12 15 12 15 22"/>
+    </svg>
+    Home
+  </button>
+  <!-- Search -->
+  <button class="bottom-nav-item"
+          :class="$store.router.view === 'search' && !$store.search.activeCategory ? 'active' : ''"
+          @click="$store.router.go('/search')"
+          id="mobile-nav-search">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+    </svg>
+    Search
+  </button>
+  <!-- Categories -->
+  <button class="bottom-nav-item"
+          :class="$store.search.activeCategory ? 'active' : ''"
+          @click="$store.ui.openMobileMenu()"
+          id="mobile-nav-categories">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="7" height="7" rx="1"/>
+      <rect x="14" y="3" width="7" height="7" rx="1"/>
+      <rect x="3" y="14" width="7" height="7" rx="1"/>
+      <rect x="14" y="14" width="7" height="7" rx="1"/>
+    </svg>
+    Categories
+  </button>
+  <!-- Saved / Shopping -->
+  <button class="bottom-nav-item relative"
+          @click="$store.ui.openDrawer()"
+          id="mobile-nav-saved">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"/>
+    </svg>
+    <span x-show="$store.shopping.uncheckedCount > 0"
+          x-text="$store.shopping.uncheckedCount"
+          class="absolute top-1 right-3 bg-accent text-white text-[9px] font-bold
+                 w-4 h-4 rounded-full flex items-center justify-center">
+    </span>
+    List
+  </button>
+</nav>
+
+</body>
+</html>

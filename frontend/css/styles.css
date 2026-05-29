@@ -1,0 +1,858 @@
+/**
+ * styles.css — RuSank Labs Design System
+ * =========================================
+ * Token map, hardware-accelerated 60 fps keyframes, and all
+ * component-level rules not expressible via Tailwind utilities.
+ *
+ * Mobile-first responsive redesign.
+ * Load order: this file → Tailwind CDN → app.js → Alpine.js
+ */
+
+/* ─────────────────────────────────────────────────────────────────────
+   Design Tokens (CSS Custom Properties)
+   ───────────────────────────────────────────────────────────────────── */
+:root {
+  /* Brand palette */
+  --c-accent:        #FF6B00;
+  --c-accent-dark:   #CC5500;
+  --c-accent-muted:  #FFA05A;
+  --c-accent-tint:   #FFF3EB;
+  --c-accent-tint2:  #FFE8D6;
+
+  /* Neutrals */
+  --c-bg:            #FFFFFF;
+  --c-surface:       #FAFAFA;
+  --c-surface-2:     #F5F5F5;
+  --c-border:        #E5E7EB;
+  --c-border-light:  #F3F4F6;
+  --c-text-primary:  #111111;
+  --c-text-secondary:#666666;
+  --c-text-muted:    #9CA3AF;
+
+  /* Semantic */
+  --c-success:       #10B981;
+  --c-warning:       #F59E0B;
+  --c-error:         #EF4444;
+  --c-info:          #3B82F6;
+
+  /* Elevation */
+  --shadow-xs:  0 1px 2px rgba(0,0,0,0.05);
+  --shadow-sm:  0 2px 8px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md:  0 8px 24px rgba(0,0,0,0.09), 0 2px 6px rgba(0,0,0,0.06);
+  --shadow-lg:  0 16px 40px rgba(0,0,0,0.12), 0 4px 10px rgba(0,0,0,0.07);
+  --shadow-xl:  0 28px 60px rgba(0,0,0,0.18), 0 8px 16px rgba(0,0,0,0.08);
+
+  /* Radii */
+  --r-card:    16px;
+  --r-btn:     9999px;
+  --r-chip:    9999px;
+  --r-input:   12px;
+
+  /* Motion */
+  --ease-spring:  cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out:     cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out:  cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast:     180ms;
+  --dur-base:     300ms;
+  --dur-slow:     450ms;
+
+  /* Touch target minimum — 44×44 px per WCAG */
+  --touch-min: 44px;
+
+  /* Bottom nav height (mobile only) */
+  --bottom-nav-h: 64px;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Base Reset
+   ───────────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html  { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body  {
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--c-bg);
+  color: var(--c-text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.6;
+  /* Prevent horizontal scroll on mobile */
+  overflow-x: hidden;
+}
+/* On mobile, add padding so content clears the bottom nav */
+@media (max-width: 767px) {
+  body { padding-bottom: var(--bottom-nav-h); }
+}
+img { display: block; max-width: 100%; }
+button { cursor: pointer; border: none; background: none; font-family: inherit; }
+input, textarea { font-family: inherit; }
+[x-cloak] { display: none !important; }
+
+/* ─────────────────────────────────────────────────────────────────────
+   Hardware-Acceleration Utility
+   ───────────────────────────────────────────────────────────────────── */
+.hw {
+  -webkit-transform: translateZ(0);
+          transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+          backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   @keyframes — Modal
+   ───────────────────────────────────────────────────────────────────── */
+@keyframes backdropIn  { from { opacity: 0; }           to { opacity: 1; } }
+@keyframes backdropOut { from { opacity: 1; }           to { opacity: 0; } }
+
+@keyframes modalIn {
+  from { opacity: 0; transform: translateY(28px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0)    scale(1);    }
+}
+@keyframes modalOut {
+  from { opacity: 1; transform: translateY(0)    scale(1);    }
+  to   { opacity: 0; transform: translateY(16px) scale(0.97); }
+}
+
+.modal-backdrop-enter { animation: backdropIn  250ms var(--ease-in-out) both; }
+.modal-backdrop-leave { animation: backdropOut 200ms var(--ease-in-out) both; }
+.modal-panel-enter    {
+  animation: modalIn 360ms var(--ease-spring) both;
+  will-change: transform, opacity;
+}
+.modal-panel-leave    {
+  animation: modalOut 220ms var(--ease-in-out) both;
+  will-change: transform, opacity;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   @keyframes — Drawer (slides in from right)
+   ───────────────────────────────────────────────────────────────────── */
+@keyframes drawerIn {
+  from { transform: translateX(105%); opacity: 0.5; }
+  to   { transform: translateX(0);    opacity: 1;   }
+}
+@keyframes drawerOut {
+  from { transform: translateX(0);    opacity: 1;   }
+  to   { transform: translateX(105%); opacity: 0;   }
+}
+
+.drawer-enter {
+  animation: drawerIn  340ms var(--ease-spring) both;
+  will-change: transform;
+}
+.drawer-leave {
+  animation: drawerOut 260ms var(--ease-in-out) both;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   @keyframes — Mobile Sidebar Category Drawer (slides in from left)
+   ───────────────────────────────────────────────────────────────────── */
+@keyframes sidebarIn {
+  from { transform: translateX(-100%); opacity: 0.5; }
+  to   { transform: translateX(0);     opacity: 1;   }
+}
+@keyframes sidebarOut {
+  from { transform: translateX(0);     opacity: 1;   }
+  to   { transform: translateX(-100%); opacity: 0;   }
+}
+.sidebar-enter {
+  animation: sidebarIn  320ms var(--ease-spring) both;
+  will-change: transform;
+}
+.sidebar-leave {
+  animation: sidebarOut 240ms var(--ease-in-out) both;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   @keyframes — Filter Sheet (slides up from bottom on mobile)
+   ───────────────────────────────────────────────────────────────────── */
+@keyframes sheetUp {
+  from { transform: translateY(100%); opacity: 0.6; }
+  to   { transform: translateY(0);    opacity: 1;   }
+}
+@keyframes sheetDown {
+  from { transform: translateY(0);    opacity: 1; }
+  to   { transform: translateY(100%); opacity: 0; }
+}
+.sheet-enter { animation: sheetUp   320ms var(--ease-spring) both; }
+.sheet-leave { animation: sheetDown 240ms var(--ease-in-out) both; }
+
+/* ─────────────────────────────────────────────────────────────────────
+   @keyframes — Bottom Nav Bar entrance
+   ───────────────────────────────────────────────────────────────────── */
+@keyframes bottomNavIn {
+  from { transform: translateY(100%); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+.bottom-nav {
+  animation: bottomNavIn 450ms var(--ease-spring) both;
+  animation-delay: 200ms;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   @keyframes — Ingredient Chip
+   ───────────────────────────────────────────────────────────────────── */
+@keyframes chipIn {
+  0%   { opacity: 0; transform: scale(0.55) translateY(-6px); }
+  65%  {             transform: scale(1.07) translateY(2px);  }
+  100% { opacity: 1; transform: scale(1)    translateY(0);    }
+}
+.chip-pop { animation: chipIn 280ms var(--ease-spring) both; }
+
+/* ─────────────────────────────────────────────────────────────────────
+   @keyframes — Toast
+   ───────────────────────────────────────────────────────────────────── */
+@keyframes toastIn  {
+  from { opacity: 0; transform: translateX(110%) scale(0.92); }
+  to   { opacity: 1; transform: translateX(0)    scale(1);    }
+}
+@keyframes toastOut {
+  from { opacity: 1; transform: translateX(0) scale(1); }
+  to   { opacity: 0; transform: translateX(110%) scale(0.92); }
+}
+.toast-enter { animation: toastIn  320ms var(--ease-spring)  both; will-change: transform, opacity; }
+.toast-leave { animation: toastOut 220ms var(--ease-in-out) both; }
+
+/* ─────────────────────────────────────────────────────────────────────
+   @keyframes — Hero text reveal
+   ───────────────────────────────────────────────────────────────────── */
+@keyframes heroUp {
+  from { opacity: 0; transform: translateY(36px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+.hero-reveal           { animation: heroUp 680ms var(--ease-out) both; }
+.hero-reveal[data-d="1"] { animation-delay: 80ms;  }
+.hero-reveal[data-d="2"] { animation-delay: 180ms; }
+.hero-reveal[data-d="3"] { animation-delay: 300ms; }
+.hero-reveal[data-d="4"] { animation-delay: 440ms; }
+
+/* ─────────────────────────────────────────────────────────────────────
+   @keyframes — Chatbot widget
+   ───────────────────────────────────────────────────────────────────── */
+@keyframes chatbotUp {
+  from { opacity: 0; transform: translateY(20px) scale(0.90); }
+  to   { opacity: 1; transform: translateY(0)    scale(1);    }
+}
+.chatbot-enter {
+  animation: chatbotUp 380ms var(--ease-spring) both;
+  will-change: transform, opacity;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   @keyframes — Typing indicator dots
+   ───────────────────────────────────────────────────────────────────── */
+@keyframes typingBounce {
+  0%, 60%, 100% { transform: translateY(0);   opacity: 0.35; }
+  30%           { transform: translateY(-7px); opacity: 1;    }
+}
+.typing-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--c-text-secondary);
+  display: inline-block;
+  animation: typingBounce 1.3s ease-in-out infinite;
+  will-change: transform;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.18s; }
+.typing-dot:nth-child(3) { animation-delay: 0.36s; }
+
+/* ─────────────────────────────────────────────────────────────────────
+   @keyframes — Skeleton shimmer
+   ───────────────────────────────────────────────────────────────────── */
+@keyframes shimmer {
+  0%   { background-position: -300% center; }
+  100% { background-position:  300% center; }
+}
+.skeleton {
+  background: linear-gradient(90deg,
+    #F3F4F6 0%, #E8E9EB 50%, #F3F4F6 100%);
+  background-size: 300% 100%;
+  animation: shimmer 1.8s linear infinite;
+  border-radius: 8px;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   @keyframes — FAB pulse ring
+   ───────────────────────────────────────────────────────────────────── */
+@keyframes fabRing {
+  0%   { box-shadow: 0 0 0 0   rgba(255,107,0,0.5); }
+  70%  { box-shadow: 0 0 0 14px rgba(255,107,0,0);   }
+  100% { box-shadow: 0 0 0 0   rgba(255,107,0,0);   }
+}
+.fab-pulse { animation: fabRing 2.2s ease-out infinite; }
+
+/* ─────────────────────────────────────────────────────────────────────
+   @keyframes — Card stagger entrance on search results
+   ───────────────────────────────────────────────────────────────────── */
+@keyframes cardSlideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+.card-enter { animation: cardSlideUp 400ms var(--ease-out) both; }
+
+/* ─────────────────────────────────────────────────────────────────────
+   Card Hover Lift
+   ───────────────────────────────────────────────────────────────────── */
+.card-lift {
+  transition: transform var(--dur-base) var(--ease-out),
+              box-shadow var(--dur-base) var(--ease-out);
+  will-change: transform;
+}
+.card-lift:hover {
+  transform: translateY(-6px) translateZ(0);
+  box-shadow: var(--shadow-lg);
+}
+/* Disable hover lift on touch devices */
+@media (hover: none) {
+  .card-lift:hover {
+    transform: none;
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   ══ TOUCH TARGETS ══
+   All interactive elements meet 44×44px minimum per WCAG 2.5.5
+   ───────────────────────────────────────────────────────────────────── */
+
+/* Ingredient Chip Component */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px 5px 14px;
+  background: var(--c-accent-tint);
+  border: 1.5px solid rgba(255,107,0,0.22);
+  border-radius: var(--r-chip);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--c-accent-dark);
+  white-space: nowrap;
+  transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease;
+  /* Minimum touch height */
+  min-height: 36px;
+}
+.chip:hover { background: var(--c-accent-tint2); }
+.chip-x {
+  /* Visually small, but tap area expanded via pseudo-element */
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  font-size: 11px; line-height: 1;
+  color: var(--c-accent-dark);
+  background: rgba(255,107,0,0.15);
+  transition: background var(--dur-fast) ease;
+}
+.chip-x::before {
+  content: '';
+  position: absolute;
+  inset: -12px; /* expands tap target to ~42px */
+}
+.chip-x:hover { background: rgba(255,107,0,0.35); }
+
+/* Chip Carousel (horizontal scroll on mobile) */
+.chip-carousel {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+.chip-carousel::-webkit-scrollbar { display: none; }
+@media (min-width: 640px) {
+  .chip-carousel {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Match Percentage Badge
+   ───────────────────────────────────────────────────────────────────── */
+.match-badge {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 3px 9px;
+  border-radius: var(--r-btn);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.match-exact  { background: rgba(16,185,129,0.92);  color: #fff; }
+.match-high   { background: rgba(255,107,0,0.92);   color: #fff; }
+.match-mid    { background: rgba(245,158,11,0.92);  color: #111; }
+.match-low    { background: rgba(107,114,128,0.88); color: #fff; }
+
+/* ─────────────────────────────────────────────────────────────────────
+   Filter Chips — touch optimised
+   ───────────────────────────────────────────────────────────────────── */
+.filter-chip {
+  padding: 10px 16px;
+  min-height: var(--touch-min);
+  border-radius: var(--r-btn);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  border: 1.5px solid var(--c-border);
+  color: var(--c-text-secondary);
+  background: var(--c-bg);
+  transition: all var(--dur-fast) ease;
+  user-select: none;
+  display: inline-flex; align-items: center;
+}
+.filter-chip:hover { border-color: var(--c-accent); color: var(--c-accent); }
+.filter-chip.active {
+  background: var(--c-accent); border-color: var(--c-accent); color: #fff;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Buttons — touch optimised
+   ───────────────────────────────────────────────────────────────────── */
+.btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 13px 26px;
+  min-height: var(--touch-min);
+  border-radius: var(--r-btn);
+  background: var(--c-accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  transition: background var(--dur-base) var(--ease-in-out),
+              transform  var(--dur-fast) ease,
+              box-shadow var(--dur-base) var(--ease-in-out);
+}
+.btn-primary:hover {
+  background: var(--c-accent-dark);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(255,107,0,0.38);
+}
+.btn-primary:active { transform: translateY(0); }
+.btn-primary:disabled { opacity: 0.55; pointer-events: none; }
+
+.btn-ghost {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 11px 20px;
+  min-height: var(--touch-min);
+  border-radius: var(--r-btn);
+  border: 1.5px solid var(--c-border);
+  color: var(--c-text-secondary);
+  font-weight: 500;
+  font-size: 0.875rem;
+  background: transparent;
+  transition: all var(--dur-fast) ease;
+}
+.btn-ghost:hover { border-color: var(--c-accent); color: var(--c-accent); background: var(--c-accent-tint); }
+
+/* Icon button — 44×44 for touch compliance */
+.btn-icon {
+  display: flex; align-items: center; justify-content: center;
+  width: var(--touch-min); height: var(--touch-min);
+  border-radius: 50%;
+  color: var(--c-text-secondary);
+  transition: all var(--dur-fast) ease;
+  background: transparent;
+}
+.btn-icon:hover { background: var(--c-surface-2); color: var(--c-accent); }
+.btn-icon.active { background: var(--c-accent-tint); color: var(--c-accent); }
+
+/* ─────────────────────────────────────────────────────────────────────
+   Logo Gradient Text
+   ───────────────────────────────────────────────────────────────────── */
+.logo-text {
+  background: linear-gradient(130deg, #FF6B00 0%, #FF9A3C 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Category nav underline animation
+   ───────────────────────────────────────────────────────────────────── */
+.nav-link {
+  position: relative;
+  font-weight: 500;
+  color: var(--c-text-secondary);
+  font-size: 0.9rem;
+  transition: color var(--dur-fast) ease;
+  padding-bottom: 3px;
+  min-height: var(--touch-min);
+  display: inline-flex; align-items: center;
+}
+.nav-link::after {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--c-accent);
+  border-radius: 2px;
+  transform: scaleX(0);
+  transition: transform 260ms var(--ease-spring);
+}
+.nav-link:hover,
+.nav-link.active { color: var(--c-accent); }
+.nav-link:hover::after,
+.nav-link.active::after { transform: scaleX(1); }
+
+/* ─────────────────────────────────────────────────────────────────────
+   Mobile Bottom Navigation Bar
+   ───────────────────────────────────────────────────────────────────── */
+.bottom-nav-bar {
+  display: none;
+}
+@media (max-width: 767px) {
+  .bottom-nav-bar {
+    display: flex;
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: var(--bottom-nav-h);
+    background: #fff;
+    border-top: 1px solid var(--c-border-light);
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.06);
+    z-index: 40;
+    align-items: stretch;
+  }
+}
+.bottom-nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--c-text-muted);
+  transition: color var(--dur-fast) ease;
+  padding: 6px 4px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.bottom-nav-item.active {
+  color: var(--c-accent);
+}
+.bottom-nav-item svg {
+  width: 22px; height: 22px;
+  flex-shrink: 0;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Mobile Category Sidebar Drawer
+   ───────────────────────────────────────────────────────────────────── */
+.cat-sidebar {
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  width: 280px;
+  background: #fff;
+  z-index: 60;
+  box-shadow: var(--shadow-xl);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.cat-sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 24px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--c-text-secondary);
+  border-left: 3px solid transparent;
+  transition: all var(--dur-fast) ease;
+  cursor: pointer;
+  min-height: var(--touch-min);
+}
+.cat-sidebar-item:hover {
+  color: var(--c-accent);
+  background: var(--c-accent-tint);
+  border-left-color: var(--c-accent);
+}
+.cat-sidebar-item.active {
+  color: var(--c-accent);
+  background: var(--c-accent-tint);
+  border-left-color: var(--c-accent);
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Hero gradient background
+   ───────────────────────────────────────────────────────────────────── */
+.hero-bg {
+  background:
+    radial-gradient(ellipse 70% 60% at 20% 50%, rgba(255,107,0,0.08) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 40% at 80% 30%, rgba(255,154,60,0.06) 0%, transparent 70%),
+    transparent;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Recipe image gradient placeholders (5 variants, cycled by recipe.id % 5)
+   ───────────────────────────────────────────────────────────────────── */
+.img-ph-0 { background: linear-gradient(135deg, #FF6B00 0%, #FFB347 100%); }
+.img-ph-1 { background: linear-gradient(135deg, #FF4E6A 0%, #FF6B00 100%); }
+.img-ph-2 { background: linear-gradient(135deg, #FFB347 0%, #FFD700 100%); }
+.img-ph-3 { background: linear-gradient(135deg, #FF6B00 0%, #FF4500 100%); }
+.img-ph-4 { background: linear-gradient(135deg, #EF6C00 0%, #FF8C00 100%); }
+
+/* ─────────────────────────────────────────────────────────────────────
+   Step instruction number circle
+   ───────────────────────────────────────────────────────────────────── */
+.step-num {
+  flex-shrink: 0;
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: var(--c-accent);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.8125rem;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Chatbot message bubbles
+   ───────────────────────────────────────────────────────────────────── */
+.bubble-user {
+  align-self: flex-end;
+  background: var(--c-accent);
+  color: #fff;
+  padding: 12px 16px;
+  border-radius: 18px 18px 4px 18px;
+  max-width: 82%;
+  font-size: 0.875rem; line-height: 1.55;
+  word-break: break-word;
+  box-shadow: 0 2px 4px rgba(255, 107, 0, 0.15);
+}
+.bubble-bot {
+  align-self: flex-start;
+  background: var(--c-surface-2);
+  color: var(--c-text-primary);
+  padding: 12px 16px;
+  border-radius: 18px 18px 18px 4px;
+  max-width: 88%;
+  font-size: 0.875rem; line-height: 1.55;
+  word-break: break-word;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  border: 1px solid rgba(0, 0, 0, 0.04);
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Custom scrollbar
+   ───────────────────────────────────────────────────────────────────── */
+.scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #D1D5DB transparent;
+}
+.scrollbar::-webkit-scrollbar          { width: 4px; }
+.scrollbar::-webkit-scrollbar-track    { background: transparent; }
+.scrollbar::-webkit-scrollbar-thumb    { background: #D1D5DB; border-radius: 4px; }
+.scrollbar::-webkit-scrollbar-thumb:hover { background: #9CA3AF; }
+
+/* ─────────────────────────────────────────────────────────────────────
+   Difficulty badge colours
+   ───────────────────────────────────────────────────────────────────── */
+.diff-easy   { background: #D1FAE5; color: #065F46; }
+.diff-medium { background: var(--c-accent-tint); color: var(--c-accent-dark); }
+.diff-hard   { background: #FEE2E2; color: #991B1B; }
+
+/* ─────────────────────────────────────────────────────────────────────
+   Input focus ring
+   ───────────────────────────────────────────────────────────────────── */
+.input-ring {
+  border: 1.5px solid var(--c-border);
+  border-radius: var(--r-input);
+  outline: none;
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+.input-ring:focus {
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 3px rgba(255,107,0,0.14);
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Ingredient checklist row — touch-optimised
+   ───────────────────────────────────────────────────────────────────── */
+.ing-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--c-border-light);
+  transition: background var(--dur-fast) ease;
+}
+.ing-row:last-child { border-bottom: none; }
+.ing-row input[type="checkbox"] {
+  /* Larger tap target */
+  width: 22px; height: 22px;
+  min-width: 22px;
+  accent-color: var(--c-accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ing-checked { text-decoration: line-through; color: var(--c-text-muted); }
+
+/* ─────────────────────────────────────────────────────────────────────
+   Section divider with gradient fade
+   ───────────────────────────────────────────────────────────────────── */
+.divider-fade {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--c-border), transparent);
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Desktop Sidebar Panel (Shopping List) — Permanent on lg+
+   ───────────────────────────────────────────────────────────────────── */
+.desktop-sidebar-panel {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .desktop-sidebar-panel {
+    display: flex;
+    flex-direction: column;
+    width: 320px;
+    flex-shrink: 0;
+    border: 1.5px solid var(--c-border-light);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    position: sticky;
+    top: 88px;
+    max-height: calc(100vh - 108px);
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Print styles — hide chrome, preserve recipe content
+   ───────────────────────────────────────────────────────────────────── */
+@media print {
+  header, #chatbot-fab, #drawer-panel, .no-print,
+  .btn-primary, .btn-ghost, .btn-icon, #ai-chat-panel,
+  .bottom-nav-bar, .cat-sidebar { display: none !important; }
+  body { background: #fff !important; color: #000 !important; padding-bottom: 0; }
+  .modal-inner { box-shadow: none; border-radius: 0; }
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Mobile: drawer full-width, modal bottom sheet
+   ───────────────────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  #drawer-panel  { width: 100vw; border-radius: 20px 20px 0 0; }
+  .modal-inner   { margin: 0; border-radius: 20px 20px 0 0; min-height: 94dvh; }
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   SousAI — Mobile Full-Screen & Desktop Centered Modal
+   ───────────────────────────────────────────────────────────────────── */
+#ai-chat-panel {
+  width: calc(100vw - 24px);
+  height: calc(100dvh - 24px);
+  border-radius: 20px;
+}
+@media (min-width: 500px) {
+  #ai-chat-panel {
+    width: 500px;
+    height: 650px;
+    max-height: 90dvh;
+    border-radius: 24px;
+  }
+}
+
+/* Mobile: truly full-screen chatbot */
+@media (max-width: 499px) {
+  #ai-chat-panel {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    position: fixed;
+    top: 0; left: 0;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   SousAI Centered Modal Transitions & Classes
+   ───────────────────────────────────────────────────────────────────── */
+.backdrop-transition-enter {
+  animation: backdropIn 300ms var(--ease-out) both;
+}
+.backdrop-transition-leave {
+  animation: backdropOut 200ms var(--ease-out) both;
+}
+.modal-transition-enter {
+  animation: modalIn 350ms var(--ease-spring) both;
+}
+.modal-transition-leave {
+  animation: modalOut 200ms var(--ease-out) both;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Print Styles (Native Browser Printing)
+   ───────────────────────────────────────────────────────────────────── */
+@media print {
+  /* Hide UI chrome */
+  header, nav, footer, .sidebar, #mobile-bottom-nav, .chatbot-container, 
+  .backdrop-blur, button, .no-print, [x-show="mobileMenuOpen"], 
+  [x-show="filterDrawerOpen"] {
+    display: none !important;
+  }
+
+  /* Reset body and layout */
+  body, main {
+    background: white !important;
+    color: black !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  /* Ensure the modal/recipe content flows normally and expands fully */
+  .fixed.inset-0, .absolute.inset-0, #recipe-modal {
+    position: static !important;
+    transform: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    border: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  /* Optimize typography for paper */
+  h1, h2, h3, h4, h5, h6 {
+    color: black !important;
+    page-break-after: avoid;
+  }
+
+  p, li {
+    color: #333 !important;
+    font-size: 12pt !important;
+    line-height: 1.5 !important;
+  }
+
+  /* Ensure images scale correctly */
+  img {
+    max-width: 100% !important;
+    height: auto !important;
+    page-break-inside: avoid;
+  }
+
+  /* Prevent awkward page breaks */
+  .ingredient-list, .instructions-list {
+    page-break-inside: avoid;
+  }
+}
+
+.dark .bubble-bot {
+    background-color: #111111 !important;
+    color: #F8FAFC !important;
+    border: 1px solid #222222 !important;
+}
+.dark .bubble-user {
+    color: #FFFFFF !important;
+}
+.dark .ing-row {
+    color: #F8FAFC !important;
+}
