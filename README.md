@@ -1,5 +1,8 @@
 # 🍳 RuSank Labs: Intelligent Recipe Discovery & Pantry Management Platform
 
+### Main Dashboard & Pantry Search
+![Dashboard](docs/dashboard.png)
+
 An enterprise-grade, 100% data-driven full-stack web application designed for high-performance meal discovery, relational inventory matching, and real-time culinary AI context processing. Built with a minimalist, high-contrast structural aesthetic following modern application design system tokens.
 
 ---
@@ -24,6 +27,9 @@ The user interface adheres to a precise, intentional visual style guide to provi
 - **Motion Frame Performance:** Hardware-accelerated transitions (`transition-all duration-300 ease-out`) configured globally to guarantee fluid 60fps interaction responses.
 
 ---
+
+### SousAI Culinary Assistant
+![SousAI](docs/sousai.png)
 
 ## 🧠 System Functional Architecture
 
@@ -59,9 +65,6 @@ chmod +x run_local.sh
 
 ## 📸 Application Screenshots
 
-### Main Dashboard & Pantry Search
-![Dashboard](docs/dashboard.png)
-
 ### Breakfast Navigation
 ![Breakfast Category](docs/breakfast.png)
 
@@ -76,6 +79,3 @@ chmod +x run_local.sh
 
 ### Dessert Navigation
 ![Dessert Category](docs/dessert.png)
-
-### SousAI Culinary Assistant
-![SousAI](docs/sousai.png)
